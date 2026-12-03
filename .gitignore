@@ -19,3 +19,18 @@ coverage/
 
 # Files and folders
 brag-*
+
+# Local secrets and credentials (safe environment templates remain trackable)
+.env
+.env.*
+!.env.example
+!.env.sample
+!.env.*.example
+!.env.*.sample
+.npmrc
+auth.json
+*.pem
+*.key
+id_rsa*
+id_ecdsa*
+id_ed25519*

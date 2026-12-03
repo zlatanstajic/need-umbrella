@@ -2,6 +2,14 @@
 // These model only the fields the code actually reads.
 export type Lang = "sr" | "en";
 
+export interface CalendarParts {
+  year: number;
+  month: number;
+  day: number;
+  hour: number;
+  minute: number;
+}
+
 // A location the app can display. Cities are indices into CITIES; GPS and
 // manual picks carry rounded coordinates. Matches parseDescriptor/loadWeather.
 export type LocationDescriptor =
@@ -127,11 +135,15 @@ export interface Slot {
   forecastLabel: HTMLElement | null;
   isRain?: boolean;
   timeseries?: MetTimeseriesEntry[];
+  // Zone belonging to the displayed weather, independent of clock resets.
+  weatherTimeZone?: string;
 }
 
 // A daily forecast bucket produced by dailyBuckets().
 export interface DailyBucket {
+  // UTC-encoded calendar date in the selected location, not an instant there.
   date: Date;
+  isToday: boolean;
   min: number | null;
   max: number | null;
   precip: number;

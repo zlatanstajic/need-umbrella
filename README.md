@@ -13,9 +13,8 @@
 ☔ **Open the app:**
 [zlatanstajic.github.io/need-umbrella](https://zlatanstajic.github.io/need-umbrella/)
 
-Nothing to install. Add it to your phone's home screen (see
-[Home screen install](#home-screen-install-ios--android)) to launch it
-full-screen like a native app.
+Nothing to install. Add it to your phone's home screen for quick access (see
+[Home screen install](#home-screen-install-ios--android)).
 
 <img src="assets/img/og-image.png" alt="Need Umbrella? social preview" width="100%">
 
@@ -49,6 +48,8 @@ to reflect whether rain is expected. A 24-hour section sums hourly precipitation
 displays a rain / no-rain banner, and renders a scrollable hourly bar chart. Next
 to the section heading, a bracketed summary shows when rain starts and stops plus
 the total amount for that window — no scrolling needed for the overview.
+Hourly labels and the rain-window summary use the selected location's local
+time, including half-hour and quarter-hour time-zone offsets.
 
 ### Three ways to pick a location
 
@@ -63,6 +64,13 @@ the total amount for that window — no scrolling needed for the overview.
 
 The last-loaded location is remembered and restored on the next visit; Belgrade
 is the fallback (and loads automatically on first visit).
+
+Weather, place searches, and reverse-geocoding requests time out after 15
+seconds. Weather and search timeouts show a message so you can try again;
+reverse-geocoding failures keep the coordinate label. A timed-out language
+refresh keeps weather that is already displayed. Choosing another location,
+editing a search, or switching languages cancels superseded requests without
+interrupting the other weather card.
 
 ### Saved locations
 
@@ -86,7 +94,9 @@ location) is remembered and restored on the next visit.
 A **7-day forecast** toggle in settings reveals a daily outlook (high/low
 temperature, a weather emoji, and precipitation total per day) below the 24-hour
 chart — it's additive, so the hourly view stays. The toggle state is remembered
-across visits.
+across visits. Daily totals and weekday labels follow each selected location's
+calendar, with "Today" shown only for that location's current day. Forecast
+timezones apply even when the location-time clock is switched off.
 
 ### Location time
 
@@ -96,7 +106,8 @@ the browser's `Intl` implementation as a 24-hour `HH:mm:ss` value, and refreshed
 on second boundaries without fetching weather again. A localized date appears
 only when the location's Gregorian calendar day differs from the browser's
 local day. The setting applies to both comparison cards and is enabled by
-default.
+default. The time remains available to screen-reader users without requesting
+an automatic announcement on every tick.
 
 ### Settings
 
@@ -115,12 +126,23 @@ containing:
   above).
 - **Location time** — a toggle that immediately shows or hides the live local
   clock on every displayed weather card. The preference is remembered.
+- **Rain threshold (mm)** — enable a custom cutoff from 0.1 to 100 mm for rain
+  verdicts and the rain-window summary. The setting is off by default, using
+  the built-in 0.1 mm cutoff; the custom value starts at 0.5 mm. Changes apply
+  immediately to both locations without refetching weather, and the toggle
+  and value are remembered. Precipitation amounts and chart bars stay unchanged;
+  a note appears when the custom cutoff changes the 24-hour verdict to dry
+  despite at least 0.1 mm of precipitation.
 - **Data** — **Export** downloads all your saved settings (language, saved
   locations, compare/forecast preferences, and location-time preference) as a
   `nu-data.json` file;
   **Import** reads such a file back to restore that state — useful for backup or
   moving to another browser or device. Importing replaces your current data and
   reloads the app; an invalid file is rejected and leaves your data untouched.
+
+Settings and location-name dialogs move keyboard focus inside when opened,
+keep Tab / Shift+Tab navigation within the dialog, and return focus to the
+opening button when closed. Escape closes either dialog.
 
 All settings and saved data are stored locally in your browser (in
 `localStorage`). Weather requests send the selected coordinates to MET Norway;
@@ -134,8 +156,13 @@ The app can be saved to the home screen for an app-like experience:
 
 - **iOS (Safari):** Share → Add to Home Screen. Launches full-screen without
   browser chrome, using `assets/img/apple-touch-icon.png` (180×180) as the icon.
-- **Android (Chrome):** Menu → Add to Home Screen, or accept the install
-  prompt. Uses the `theme-color` meta tag to tint the system UI.
+- **Android (Chrome):** Menu → Add to Home Screen to save a shortcut. Menu
+  wording and launch behavior depend on the browser version; full-screen
+  launch is not guaranteed.
+
+The app includes Apple home-screen metadata and an icon, plus a `theme-color`
+meta tag. It does not include a web-app manifest; these instructions describe
+home-screen access rather than a guaranteed browser installation prompt.
 
 [⬆ back to top](#table-of-contents)
 
@@ -157,7 +184,8 @@ python3 -m http.server 7000   # then open http://localhost:7000
 
 `assets/js/app.js` is a generated artifact (committed so the site runs from a
 plain checkout) — edit `src/`, not the bundle. Pull requests targeting `master`
-run typecheck, coverage, and build checks. Pushes to `master` and manual workflow
+run typecheck, coverage, and build checks, then verify that the rebuilt bundle
+matches the committed `assets/js/app.js`. Pushes to `master` and manual workflow
 runs on `master` also deploy to GitHub Pages after those checks pass.
 
 The social-preview image (`assets/img/og-image.png`, 1200×630, used for link

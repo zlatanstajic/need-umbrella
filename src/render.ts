@@ -159,11 +159,9 @@ export function updateHeaderTitle() {
 // Writes into the given slot's precip banner / chart nodes, records the
 // slot's rain verdict on `slot.isRain`, then recomputes the header title.
 export function renderPrecip(timeseries: MetTimeseriesEntry[], slot: Slot): void {
-  // Floor to the start of the current hour so the current-hour entry
-  // (timeseries[0], whose time is the top of this hour) is included.
-  var nowDate = new Date();
-  nowDate.setMinutes(0, 0, 0);
-  var now = nowDate.getTime();
+  // MET hourly entries use UTC hour boundaries, including when the browser
+  // or selected location has a fractional offset from UTC.
+  var now = Math.floor(Date.now() / 3600000) * 3600000;
   var horizon = now + 24 * 60 * 60 * 1000;
 
   // One cutoff for every verdict below: the user threshold when enabled, else
@@ -224,7 +222,7 @@ export function renderPrecip(timeseries: MetTimeseriesEntry[], slot: Slot): void
       }
     }
     if (isRain && startTime !== null) {
-      slot.summary.textContent = tf("rainSummary", hourText(startTime), hourText(stopTime as number), windowTotal.toFixed(1) + " mm");
+      slot.summary.textContent = tf("rainSummary", hourText(startTime, slot.weatherTimeZone), hourText(stopTime as number, slot.weatherTimeZone), windowTotal.toFixed(1) + " mm");
     } else {
       slot.summary.textContent = "";
     }
@@ -279,7 +277,7 @@ export function renderPrecip(timeseries: MetTimeseriesEntry[], slot: Slot): void
 
     var hourLabel = document.createElement("div");
     hourLabel.className = "bar-hour";
-    hourLabel.textContent = hourText(hour.time);
+    hourLabel.textContent = hourText(hour.time, slot.weatherTimeZone);
     col.appendChild(hourLabel);
 
     slot.chart.appendChild(col);

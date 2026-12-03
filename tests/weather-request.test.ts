@@ -1,5 +1,5 @@
-import { describe, it, expect } from "vitest";
-import { LatestRequestCoordinator } from "../src/weather-request";
+import { afterEach, beforeEach, describe, it, expect, vi } from "vitest";
+import { LatestRequestCoordinator, requestJson, RequestTimeoutError, REQUEST_TIMEOUT_MS } from "../src/weather-request";
 
 interface Deferred<T> {
   promise: Promise<T>;
@@ -32,6 +32,23 @@ function observe<T>(
 }
 
 describe("latest weather request coordination", function () {
+  it("aborts superseded work independently and invalidates explicitly cancelled tokens", function () {
+    var primary = new LatestRequestCoordinator();
+    var secondary = new LatestRequestCoordinator();
+    primary.begin();
+    secondary.begin();
+    var oldSignal = primary.signal!;
+    var secondarySignal = secondary.signal!;
+    var token = primary.begin();
+    expect(oldSignal.aborted).toBe(true);
+    expect(primary.signal!.aborted).toBe(false);
+    expect(secondarySignal.aborted).toBe(false);
+    var signal = primary.signal!;
+    primary.cancel();
+    expect(signal.aborted).toBe(true);
+    expect(primary.isCurrent(token)).toBe(false);
+    expect(primary.signal).toBeUndefined();
+  });
   it.each(["primary", "secondary"])(
     "suppresses stale success and error callbacks for the %s slot",
     async function () {
@@ -170,5 +187,85 @@ describe("latest weather request coordination", function () {
       error = "offline";
     })).toBe(true);
     expect(error).toBe("offline");
+  });
+});
+
+describe("bounded JSON requests", function () {
+  beforeEach(function () { vi.useFakeTimers(); });
+  afterEach(function () {
+    vi.clearAllTimers();
+    vi.useRealTimers();
+    vi.restoreAllMocks();
+    vi.unstubAllGlobals();
+  });
+
+  it("reads JSON and releases the timer and caller abort listener", async function () {
+    var caller = new AbortController();
+    var remove = vi.spyOn(caller.signal, "removeEventListener");
+    var fetchMock = vi.fn().mockResolvedValue(new Response('{"value":"ready"}'));
+    vi.stubGlobal("fetch", fetchMock);
+    await expect(requestJson<{ value: string }>("https://example.test/data", caller.signal))
+      .resolves.toEqual({ value: "ready" });
+    expect(vi.getTimerCount()).toBe(0);
+    expect(remove).toHaveBeenCalledWith("abort", expect.any(Function));
+    var signal = (fetchMock.mock.calls[0][1] as RequestInit).signal!;
+    caller.abort();
+    expect(signal.aborted).toBe(false);
+  });
+
+  it.each(["headers", "body"])("bounds a stalled %s read and aborts its transport", async function (stage) {
+    var response = new Response("{}");
+    vi.spyOn(response, "json").mockImplementation(function () { return new Promise(function () {}); });
+    var fetchMock = vi.fn().mockImplementation(function () {
+      return stage === "body" ? Promise.resolve(response) : new Promise(function () {});
+    });
+    vi.stubGlobal("fetch", fetchMock);
+    var outcome = requestJson("https://example.test/data").catch(function (error: Error) { return error; });
+    await vi.advanceTimersByTimeAsync(REQUEST_TIMEOUT_MS - 1);
+    expect((fetchMock.mock.calls[0][1] as RequestInit).signal!.aborted).toBe(false);
+    await vi.advanceTimersByTimeAsync(1);
+    expect(await outcome).toBeInstanceOf(RequestTimeoutError);
+    expect((fetchMock.mock.calls[0][1] as RequestInit).signal!.aborted).toBe(true);
+    expect(vi.getTimerCount()).toBe(0);
+  });
+
+  it("rejects caller cancellation promptly even when fetch ignores abort", async function () {
+    var pending = deferred<Response>();
+    var fetchMock = vi.fn().mockReturnValue(pending.promise);
+    vi.stubGlobal("fetch", fetchMock);
+    var caller = new AbortController();
+    var outcome = requestJson("https://example.test/data", caller.signal)
+      .catch(function (error: Error) { return error; });
+    caller.abort();
+    expect(await outcome).toMatchObject({ name: "AbortError" });
+    expect((fetchMock.mock.calls[0][1] as RequestInit).signal!.aborted).toBe(true);
+    pending.resolve(new Response('{"value":"late"}'));
+    await vi.advanceTimersByTimeAsync(REQUEST_TIMEOUT_MS);
+    expect(await outcome).toMatchObject({ name: "AbortError" });
+    expect(vi.getTimerCount()).toBe(0);
+  });
+
+  it("does not start a request for an already aborted caller", async function () {
+    var fetchMock = vi.fn();
+    vi.stubGlobal("fetch", fetchMock);
+    var caller = new AbortController();
+    caller.abort();
+    await expect(requestJson("https://example.test/data", caller.signal)).rejects.toMatchObject({ name: "AbortError" });
+    expect(fetchMock).not.toHaveBeenCalled();
+    expect(vi.getTimerCount()).toBe(0);
+  });
+
+  it.each(["HTTP", "JSON", "network", "synchronous"])("cleans up after a %s failure", async function (failure) {
+    var response = new Response("{", { status: failure === "HTTP" ? 503 : 200 });
+    vi.stubGlobal("fetch", vi.fn().mockImplementation(function () {
+      if (failure === "synchronous") { throw new Error("sync failure"); }
+      if (failure === "network") { return Promise.reject(new Error("offline")); }
+      return Promise.resolve(response);
+    }));
+    var outcome = requestJson("https://example.test/data", undefined,
+      function (status) { return "Service status " + status; });
+    if (failure === "HTTP") { await expect(outcome).rejects.toThrow("Service status 503"); }
+    else { await expect(outcome).rejects.toBeInstanceOf(Error); }
+    expect(vi.getTimerCount()).toBe(0);
   });
 });

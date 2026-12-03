@@ -1,5 +1,5 @@
 import { describe, it, expect } from "vitest";
-import { round4, hourText, degreesToCompass, validLatLon } from "../src/util";
+import { round4, hourText, calendarParts, degreesToCompass, validLatLon } from "../src/util";
 
 describe("round4", function () {
   it("rounds to four decimal places", function () {
@@ -15,6 +15,22 @@ describe("round4", function () {
 });
 
 describe("hourText", function () {
+  it.each([
+    ["Asia/Kolkata", "2026-01-15T00:00:00Z", "05:30"],
+    ["Asia/Kathmandu", "2026-01-15T00:00:00Z", "05:45"],
+    ["America/New_York", "2026-03-08T06:00:00Z", "01:00"],
+    ["America/New_York", "2026-03-08T07:00:00Z", "03:00"],
+    ["America/New_York", "2026-11-01T05:00:00Z", "01:00"],
+    ["America/New_York", "2026-11-01T06:00:00Z", "01:00"],
+    ["UTC", "2026-01-15T00:00:00Z", "00:00"]
+  ])("formats %s at %s as %s", function (zone, instant, expected) {
+    expect(hourText(Date.parse(instant), zone)).toBe(expected);
+  });
+
+  it("falls back to browser-local parts when the zone is unsupported", function () {
+    var ms = new Date(2026, 0, 15, 9, 30).getTime();
+    expect(calendarParts(ms, "Unsupported/Zone")).toEqual({ year: 2026, month: 1, day: 15, hour: 9, minute: 30 });
+  });
   it("zero-pads single-digit local hours", function () {
     // Built via local constructor so it is 9am local regardless of CI TZ.
     var ms = new Date(2020, 0, 1, 9, 0, 0).getTime();
@@ -22,7 +38,7 @@ describe("hourText", function () {
   });
   it("does not pad double-digit local hours", function () {
     var ms = new Date(2020, 0, 1, 14, 30, 0).getTime();
-    expect(hourText(ms)).toBe("14:00");
+    expect(hourText(ms)).toBe("14:30");
   });
   it("renders local midnight as 00:00", function () {
     var ms = new Date(2020, 0, 1, 0, 0, 0).getTime();

@@ -7,7 +7,11 @@
   var __getProtoOf = Object.getPrototypeOf;
   var __hasOwnProp = Object.prototype.hasOwnProperty;
   var __commonJS = (cb, mod) => function __require() {
-    return mod || (0, cb[__getOwnPropNames(cb)[0]])((mod = { exports: {} }).exports, mod), mod.exports;
+    try {
+      return mod || (0, cb[__getOwnPropNames(cb)[0]])((mod = { exports: {} }).exports, mod), mod.exports;
+    } catch (e) {
+      throw mod = 0, e;
+    }
   };
   var __copyProps = (to, from, except, desc) => {
     if (from && typeof from === "object" || typeof from === "function") {
@@ -210,6 +214,8 @@
       languageLabel: "Jezik",
       tabGps: "\u{1F4CD} GPS",
       tabCity: "\u{1F3D9}\uFE0F Grad",
+      cityLabel: "Grad",
+      searchLabel: "Naziv mesta",
       selectorSection: "Izbor lokacije",
       selectorVisLabel: "Prika\u017Ei izbor lokacije",
       compareLabel: "Uporedi dve lokacije",
@@ -236,6 +242,7 @@
       searchBtn: "Tra\u017Ei",
       searchNoResults: "Nema rezultata.",
       searchError: "Pretraga nije uspela.",
+      searchTimeout: "Pretraga je predugo trajala. Poku\u0161ajte ponovo.",
       cityCustom: "\u{1F4CD} Prilago\u0111ena lokacija",
       next24: "Narednih 24 sata",
       next7: "Narednih 7 dana",
@@ -250,6 +257,7 @@
       footerSource: "Izvor na GitHub-u",
       loading: "U\u010Ditavanje prognoze\u2026",
       errorPrefix: "U\u010Ditavanje prognoze nije uspelo: ",
+      requestTimeout: "Zahtev je predugo trajao. Poku\u0161ajte ponovo.",
       httpError: function(status) {
         return "Vremenski servis je vratio HTTP " + status;
       },
@@ -335,6 +343,8 @@
       languageLabel: "Language",
       tabGps: "\u{1F4CD} GPS",
       tabCity: "\u{1F3D9}\uFE0F City",
+      cityLabel: "City",
+      searchLabel: "Place name",
       selectorSection: "Choose location",
       selectorVisLabel: "Show location selector",
       compareLabel: "Compare two locations",
@@ -361,6 +371,7 @@
       searchBtn: "Search",
       searchNoResults: "No results found.",
       searchError: "Search failed.",
+      searchTimeout: "Search timed out. Please try again.",
       cityCustom: "\u{1F4CD} Custom location",
       next24: "Next 24 hours",
       next7: "Next 7 days",
@@ -375,6 +386,7 @@
       footerSource: "Source on GitHub",
       loading: "Loading weather\u2026",
       errorPrefix: "Could not load weather: ",
+      requestTimeout: "Request timed out. Please try again.",
       httpError: function(status) {
         return "Weather service returned HTTP " + status;
       },
@@ -489,12 +501,13 @@
   var RAIN_THRESHOLD_DEFAULT = 0.5;
 
   // src/util.ts
+  var calendarFormatters = {};
   function round4(n) {
     return Math.round(n * 1e4) / 1e4;
   }
-  function hourText(ms) {
-    var h = new Date(ms).getHours();
-    return (h < 10 ? "0" + h : h) + ":00";
+  function hourText(ms, timeZone) {
+    var parts = calendarParts(ms, timeZone);
+    return (parts.hour < 10 ? "0" : "") + parts.hour + ":" + (parts.minute < 10 ? "0" : "") + parts.minute;
   }
   function degreesToCompass(deg) {
     var points = [
@@ -524,6 +537,151 @@
   function validLatLon(lat, lon) {
     return typeof lat === "number" && typeof lon === "number" && lat >= -90 && lat <= 90 && lon >= -180 && lon <= 180;
   }
+  function calendarParts(ms, timeZone) {
+    if (timeZone) {
+      try {
+        var formatter = calendarFormatters[timeZone];
+        if (!formatter) {
+          formatter = new Intl.DateTimeFormat("en-GB-u-ca-gregory-hc-h23", {
+            timeZone,
+            year: "numeric",
+            month: "numeric",
+            day: "numeric",
+            hour: "2-digit",
+            minute: "2-digit"
+          });
+          calendarFormatters[timeZone] = formatter;
+        }
+        var parts = formatter.formatToParts(new Date(ms));
+        var values = {};
+        parts.forEach(function(part) {
+          if (part.type !== "literal") {
+            values[part.type] = Number(part.value);
+          }
+        });
+        return {
+          year: values.year,
+          month: values.month,
+          day: values.day,
+          hour: values.hour,
+          minute: values.minute
+        };
+      } catch (e) {
+      }
+    }
+    var date = new Date(ms);
+    return {
+      year: date.getFullYear(),
+      month: date.getMonth() + 1,
+      day: date.getDate(),
+      hour: date.getHours(),
+      minute: date.getMinutes()
+    };
+  }
+
+  // src/weather-request.ts
+  var REQUEST_TIMEOUT_MS = 15e3;
+  var RequestTimeoutError = class extends Error {
+    constructor() {
+      super("Request timed out");
+      this.name = "RequestTimeoutError";
+    }
+  };
+  function requestJson(url, signal, httpError) {
+    return new Promise(function(resolve, reject) {
+      var controller = new AbortController();
+      var settled = false;
+      var timer = null;
+      function cleanup() {
+        if (timer !== null) {
+          window.clearTimeout(timer);
+        }
+        if (signal) {
+          signal.removeEventListener("abort", abort);
+        }
+      }
+      function fail(error) {
+        if (settled) {
+          return;
+        }
+        settled = true;
+        cleanup();
+        reject(error);
+      }
+      function abort() {
+        fail(new DOMException("Request cancelled", "AbortError"));
+        controller.abort();
+      }
+      if (signal && signal.aborted) {
+        abort();
+        return;
+      }
+      if (signal) {
+        signal.addEventListener("abort", abort);
+      }
+      timer = window.setTimeout(function() {
+        fail(new RequestTimeoutError());
+        controller.abort();
+      }, REQUEST_TIMEOUT_MS);
+      try {
+        fetch(url, { signal: controller.signal }).then(function(response) {
+          if (settled) {
+            throw new DOMException("Request cancelled", "AbortError");
+          }
+          if (!response.ok) {
+            throw new Error(httpError ? httpError(response.status) : "HTTP " + response.status);
+          }
+          return response.json();
+        }).then(function(value) {
+          if (settled) {
+            return;
+          }
+          settled = true;
+          cleanup();
+          resolve(value);
+        }, fail);
+      } catch (error) {
+        fail(error);
+      }
+    });
+  }
+  var LatestRequestCoordinator = class {
+    constructor() {
+      this.version = 0;
+      this.controller = null;
+    }
+    begin() {
+      this.cancel();
+      this.controller = new AbortController();
+      return this.version;
+    }
+    get signal() {
+      return this.controller ? this.controller.signal : void 0;
+    }
+    cancel() {
+      this.version += 1;
+      if (this.controller) {
+        this.controller.abort();
+      }
+      this.controller = null;
+    }
+    isCurrent(token) {
+      return token === this.version;
+    }
+    runIfCurrent(token, callback) {
+      if (!this.isCurrent(token)) {
+        return false;
+      }
+      callback();
+      return true;
+    }
+    runErrorIfCurrent(token, preserveExisting, callback) {
+      if (preserveExisting) {
+        return false;
+      }
+      return this.runIfCurrent(token, callback);
+    }
+  };
 
   // src/geo.ts
   function readGeoCache() {
@@ -533,7 +691,7 @@
   function writeGeoCache(cache) {
     store.set("geo", cache);
   }
-  function reverseGeocode(lat, lon) {
+  function reverseGeocode(lat, lon, signal) {
     var lang = currentLang === "sr" ? "sr" : "en";
     var key = lang + "|" + lat + "|" + lon;
     var cache = readGeoCache();
@@ -541,12 +699,7 @@
       return Promise.resolve(cache[key]);
     }
     var url = "https://api.bigdatacloud.net/data/reverse-geocode-client?latitude=" + lat + "&longitude=" + lon + "&localityLanguage=" + lang;
-    return fetch(url).then(function(res) {
-      if (!res.ok) {
-        throw new Error("geo " + res.status);
-      }
-      return res.json();
-    }).then(function(d) {
+    return requestJson(url, signal).then(function(d) {
       var parts = [];
       var place = d.city || d.locality || d.principalSubdivision;
       if (place) {
@@ -799,9 +952,7 @@
     document.title = dynamicTitle;
   }
   function renderPrecip(timeseries, slot) {
-    var nowDate = /* @__PURE__ */ new Date();
-    nowDate.setMinutes(0, 0, 0);
-    var now = nowDate.getTime();
+    var now = Math.floor(Date.now() / 36e5) * 36e5;
     var horizon = now + 24 * 60 * 60 * 1e3;
     var thr = effectiveThreshold();
     var hours = [];
@@ -845,7 +996,7 @@
         }
       }
       if (isRain && startTime !== null) {
-        slot.summary.textContent = tf("rainSummary", hourText(startTime), hourText(stopTime), windowTotal.toFixed(1) + " mm");
+        slot.summary.textContent = tf("rainSummary", hourText(startTime, slot.weatherTimeZone), hourText(stopTime, slot.weatherTimeZone), windowTotal.toFixed(1) + " mm");
       } else {
         slot.summary.textContent = "";
       }
@@ -885,30 +1036,35 @@
       col.appendChild(bar);
       var hourLabel = document.createElement("div");
       hourLabel.className = "bar-hour";
-      hourLabel.textContent = hourText(hour.time);
+      hourLabel.textContent = hourText(hour.time, slot.weatherTimeZone);
       col.appendChild(hourLabel);
       slot.chart.appendChild(col);
     }
   }
 
   // src/forecast.ts
-  function dailyBuckets(timeseries) {
-    var todayStart = /* @__PURE__ */ new Date();
-    todayStart.setHours(0, 0, 0, 0);
-    var todayMs = todayStart.getTime();
+  function dailyBuckets(timeseries, timeZone) {
+    var today = calendarParts(Date.now(), timeZone);
+    var todayMs = Date.UTC(today.year, today.month - 1, today.day);
     var order = [];
     var map = {};
     for (var i = 0; i < timeseries.length; i++) {
       var entry = timeseries[i];
-      var d = new Date(entry.time);
-      if (d.getTime() < todayMs) {
+      var instant = new Date(entry.time).getTime();
+      if (!isFinite(instant)) {
         continue;
       }
-      var key = d.getFullYear() + "-" + d.getMonth() + "-" + d.getDate();
+      var parts = calendarParts(instant, timeZone);
+      var dayMs = Date.UTC(parts.year, parts.month - 1, parts.day);
+      if (dayMs < todayMs) {
+        continue;
+      }
+      var key = String(dayMs);
       var bucket = map[key];
       if (!bucket) {
         bucket = {
-          date: new Date(d.getFullYear(), d.getMonth(), d.getDate()),
+          date: new Date(dayMs),
+          isToday: dayMs === todayMs,
           min: null,
           max: null,
           precip: 0,
@@ -932,7 +1088,7 @@
         bucket.precip += block.details.precipitation_amount;
       }
       if (block && block.summary && block.summary.symbol_code) {
-        var delta = Math.abs(d.getHours() - 12);
+        var delta = Math.abs(parts.hour + parts.minute / 60 - 12);
         if (delta < bucket.bestDelta) {
           bucket.bestDelta = delta;
           bucket.symbol = block.summary.symbol_code;
@@ -956,7 +1112,7 @@
     while (list.firstChild) {
       list.removeChild(list.firstChild);
     }
-    var buckets = dailyBuckets(timeseries);
+    var buckets = dailyBuckets(timeseries, slot.weatherTimeZone);
     var dayNames = t("days");
     for (var i = 0; i < buckets.length; i++) {
       var b = buckets[i];
@@ -964,7 +1120,7 @@
       row.className = "forecast-day";
       var dow = document.createElement("span");
       dow.className = "forecast-dow";
-      dow.textContent = i === 0 ? t("today") : dayNames && dayNames[b.date.getDay()] || "";
+      dow.textContent = b.isToday ? t("today") : dayNames && dayNames[b.date.getUTCDay()] || "";
       row.appendChild(dow);
       var emoji = document.createElement("span");
       emoji.className = "forecast-emoji";
@@ -1296,37 +1452,11 @@
     }
   };
 
-  // src/weather-request.ts
-  var LatestRequestCoordinator = class {
-    constructor() {
-      this.version = 0;
-    }
-    begin() {
-      this.version += 1;
-      return this.version;
-    }
-    isCurrent(token) {
-      return token === this.version;
-    }
-    runIfCurrent(token, callback) {
-      if (!this.isCurrent(token)) {
-        return false;
-      }
-      callback();
-      return true;
-    }
-    runErrorIfCurrent(token, preserveExisting, callback) {
-      if (preserveExisting) {
-        return false;
-      }
-      return this.runIfCurrent(token, callback);
-    }
-  };
-
   // src/app.ts
   var showLocationTime = normalizeShowLocationTime(store.get("showLocationTime", void 0));
   var primaryRequests = new LatestRequestCoordinator();
   var secondaryRequests = new LatestRequestCoordinator();
+  var savedRequests = new LatestRequestCoordinator();
   var timeUpdater = new LocationTimeUpdater(
     function() {
       if (!showLocationTime) {
@@ -1392,15 +1522,13 @@
     if (!backgroundRefresh) {
       showOnly(elLoading);
     }
-    fetch(metUrl(lat, lon)).then(function(res) {
-      if (!primaryRequests.isCurrent(requestToken)) {
-        return null;
+    requestJson(
+      metUrl(lat, lon),
+      primaryRequests.signal,
+      function(status) {
+        return tf("httpError", status);
       }
-      if (!res.ok) {
-        throw new Error(tf("httpError", res.status));
-      }
-      return res.json();
-    }).then(function(data) {
+    ).then(function(data) {
       if (!primaryRequests.isCurrent(requestToken) || !data) {
         return;
       }
@@ -1408,6 +1536,8 @@
       if (!timeseries || !timeseries.length) {
         throw new Error(t("noData"));
       }
+      setTargetCoordinates(primarySlot, lat, lon);
+      primarySlot.weatherTimeZone = primarySlot.timeZone;
       renderCurrent(timeseries[0], badgeFor(loc), primarySlot);
       renderPrecip(timeseries, primarySlot);
       primarySlot.timeseries = timeseries;
@@ -1415,10 +1545,9 @@
         renderDaily(timeseries, primarySlot);
       }
       showOnly(elWeather);
-      setTargetCoordinates(primarySlot, lat, lon);
       syncLocationTimeUpdater();
       if ((loc.type === "gps" || loc.type === "manual") && !savedNameFor(lat, lon)) {
-        reverseGeocode(lat, lon).then(function(place) {
+        reverseGeocode(lat, lon, primaryRequests.signal).then(function(place) {
           if (place && primaryRequests.isCurrent(requestToken)) {
             elBadge.textContent = place;
             if (primarySlot.chartLabel) {
@@ -1433,7 +1562,7 @@
       }
     }).catch(function(err) {
       primaryRequests.runErrorIfCurrent(requestToken, backgroundRefresh, function() {
-        elError.textContent = t("errorPrefix") + err.message;
+        elError.textContent = t("errorPrefix") + (err instanceof RequestTimeoutError ? t("requestTimeout") : err.message);
         showOnly(elError);
       });
     });
@@ -1453,15 +1582,13 @@
     if (!backgroundRefresh) {
       secondarySlot.badge.textContent = t("loading");
     }
-    fetch(metUrl(lat, lon)).then(function(res) {
-      if (!secondaryRequests.isCurrent(requestToken)) {
-        return null;
+    requestJson(
+      metUrl(lat, lon),
+      secondaryRequests.signal,
+      function(status) {
+        return tf("httpError", status);
       }
-      if (!res.ok) {
-        throw new Error(tf("httpError", res.status));
-      }
-      return res.json();
-    }).then(function(data) {
+    ).then(function(data) {
       if (!secondaryRequests.isCurrent(requestToken) || !data) {
         return;
       }
@@ -1469,16 +1596,17 @@
       if (!timeseries || !timeseries.length) {
         throw new Error(t("noData"));
       }
+      setTargetCoordinates(secondarySlot, lat, lon);
+      secondarySlot.weatherTimeZone = secondarySlot.timeZone;
       renderCurrent(timeseries[0], badgeFor(loc), secondarySlot);
       renderPrecip(timeseries, secondarySlot);
       secondarySlot.timeseries = timeseries;
       if (forecastMode && compareMode) {
         renderDaily(timeseries, secondarySlot);
       }
-      setTargetCoordinates(secondarySlot, lat, lon);
       syncLocationTimeUpdater();
       if ((loc.type === "gps" || loc.type === "manual") && !savedNameFor(lat, lon)) {
-        reverseGeocode(lat, lon).then(function(place) {
+        reverseGeocode(lat, lon, secondaryRequests.signal).then(function(place) {
           if (place && secondaryRequests.isCurrent(requestToken)) {
             secondarySlot.badge.textContent = place;
             if (secondarySlot.chartLabel) {
@@ -1493,7 +1621,7 @@
       }
     }).catch(function(err) {
       secondaryRequests.runErrorIfCurrent(requestToken, backgroundRefresh, function() {
-        secondarySlot.badge.textContent = t("errorPrefix") + err.message;
+        secondarySlot.badge.textContent = t("errorPrefix") + (err instanceof RequestTimeoutError ? t("requestTimeout") : err.message);
         if (secondarySlot.summary) {
           secondarySlot.summary.textContent = "";
         }
@@ -1607,7 +1735,7 @@
         load.textContent = item.name;
       } else {
         load.textContent = item.lat + ", " + item.lon;
-        reverseGeocode(item.lat, item.lon).then(function(place) {
+        reverseGeocode(item.lat, item.lon, savedRequests.signal).then(function(place) {
           if (place) {
             load.textContent = place;
           }
@@ -1623,7 +1751,7 @@
       edit.textContent = "\u270E";
       edit.setAttribute("aria-label", t("editLocation"));
       edit.addEventListener("click", function() {
-        openRename(item, load.textContent);
+        openRename(item, load.textContent, edit, listEl);
       });
       var remove = document.createElement("button");
       remove.type = "button";
@@ -1645,6 +1773,7 @@
     });
   }
   function renderSavedLocations() {
+    savedRequests.begin();
     renderSavedInto(savedList, function(item) {
       clearNotice();
       loadWeather({ type: "manual", lat: item.lat, lon: item.lon });
@@ -1766,19 +1895,26 @@
     }
   });
   function makeSearch(inputEl, btnEl, errEl, resultsEl, onPick) {
+    var requests = new LatestRequestCoordinator();
     function clearResults() {
       while (resultsEl.firstChild) {
         resultsEl.removeChild(resultsEl.firstChild);
       }
     }
-    function doSearch() {
-      var query = inputEl.value.trim();
+    function resetSearch() {
+      requests.cancel();
+      btnEl.disabled = false;
       errEl.textContent = "";
       errEl.classList.add("hidden");
       clearResults();
+    }
+    function doSearch() {
+      resetSearch();
+      var query = inputEl.value.trim();
       if (!query) {
         return;
       }
+      var token = requests.begin();
       btnEl.disabled = true;
       var lang = currentLang === "sr" ? "sr" : "en";
       var params = new URLSearchParams({
@@ -1788,12 +1924,10 @@
         "accept-language": lang
       });
       var url = "https://nominatim.openstreetmap.org/search?" + params.toString();
-      fetch(url).then(function(res) {
-        if (!res.ok) {
-          throw new Error("HTTP " + res.status);
+      requestJson(url, requests.signal).then(function(results) {
+        if (!requests.isCurrent(token)) {
+          return;
         }
-        return res.json();
-      }).then(function(results) {
         btnEl.disabled = false;
         if (!results || !results.length) {
           errEl.textContent = t("searchNoResults");
@@ -1818,20 +1952,25 @@
           });
           resultsEl.appendChild(btn);
         });
-      }).catch(function() {
+      }).catch(function(error) {
+        if (!requests.isCurrent(token)) {
+          return;
+        }
         btnEl.disabled = false;
-        errEl.textContent = t("searchError");
+        errEl.textContent = t(error instanceof RequestTimeoutError ? "searchTimeout" : "searchError");
         errEl.classList.remove("hidden");
       });
     }
     btnEl.addEventListener("click", doSearch);
+    inputEl.addEventListener("input", resetSearch);
     inputEl.addEventListener("keydown", function(e) {
       if (e.key === "Enter") {
         doSearch();
       }
     });
+    return resetSearch;
   }
-  makeSearch(
+  var resetPrimarySearch = makeSearch(
     el("search-input"),
     el("search-btn"),
     el("search-error"),
@@ -1840,7 +1979,7 @@
       loadWeather({ type: "manual", lat: rLat, lon: rLon });
     }
   );
-  makeSearch(
+  var resetSecondarySearch = makeSearch(
     el("b-search-input"),
     el("b-search-btn"),
     el("b-search-error"),
@@ -1885,6 +2024,8 @@
       return;
     }
     setCurrentLang(lang);
+    resetPrimarySearch();
+    resetSecondarySearch();
     store.set("lang", lang);
     markActiveLang();
     applyStaticStrings();
@@ -1910,9 +2051,11 @@
   var settingsCloseBtn = el("settings-close");
   function openSettings() {
     settingsOverlay.classList.remove("hidden");
+    settingsCloseBtn.focus();
   }
   function closeSettings() {
     settingsOverlay.classList.add("hidden");
+    settingsOpenBtn.focus();
   }
   settingsOpenBtn.addEventListener("click", openSettings);
   settingsCloseBtn.addEventListener("click", closeSettings);
@@ -1941,14 +2084,33 @@
   var renameCloseBtn = el("rename-close");
   var renameCancelBtn = el("rename-cancel");
   var renameTarget = null;
-  function openRename(item, currentLabel) {
+  var renameTrigger = null;
+  var renameList = null;
+  function openRename(item, currentLabel, trigger, list) {
     renameTarget = item;
+    renameTrigger = trigger;
+    renameList = list;
     renameInput.value = item.name || currentLabel || "";
     renameOverlay.classList.remove("hidden");
+    renameInput.focus();
   }
   function closeRename() {
     renameOverlay.classList.add("hidden");
+    if (renameTrigger && renameTrigger.isConnected) {
+      renameTrigger.focus();
+    } else if (renameList && renameTarget) {
+      var target = renameTarget;
+      var index = readSavedLocations().findIndex(function(item) {
+        return item.lat === target.lat && item.lon === target.lon;
+      });
+      var edit = renameList.querySelectorAll(".saved-chip-edit")[index];
+      if (edit) {
+        edit.focus();
+      }
+    }
     renameTarget = null;
+    renameTrigger = null;
+    renameList = null;
   }
   renameForm.addEventListener("submit", function(e) {
     e.preventDefault();
@@ -1974,7 +2136,7 @@
       if (next) {
         elBadge.textContent = next;
       } else {
-        reverseGeocode(round4(currentLocation.lat), round4(currentLocation.lon)).then(function(place) {
+        reverseGeocode(round4(currentLocation.lat), round4(currentLocation.lon), primaryRequests.signal).then(function(place) {
           if (place) {
             elBadge.textContent = place;
           }
@@ -1991,13 +2153,46 @@
       closeRename();
     }
   });
+  function trapModalTab(e, overlay) {
+    var controls = Array.prototype.filter.call(
+      overlay.querySelectorAll("button, input, select, textarea, a[href], [tabindex]"),
+      function(control) {
+        return control.tabIndex >= 0 && !control.matches(":disabled") && !control.closest(".hidden, [hidden]") && control.getAttribute("type") !== "hidden";
+      }
+    );
+    var first = controls[0];
+    var last = controls[controls.length - 1];
+    if (!first) {
+      e.preventDefault();
+      return;
+    }
+    if (!overlay.contains(document.activeElement)) {
+      e.preventDefault();
+      (e.shiftKey ? last : first).focus();
+    } else if (e.shiftKey && document.activeElement === first) {
+      e.preventDefault();
+      last.focus();
+    } else if (!e.shiftKey && document.activeElement === last) {
+      e.preventDefault();
+      first.focus();
+    }
+  }
   document.addEventListener("keydown", function(e) {
+    var overlay = !renameOverlay.classList.contains("hidden") ? renameOverlay : !settingsOverlay.classList.contains("hidden") ? settingsOverlay : null;
+    if (!overlay) {
+      return;
+    }
+    if (e.key === "Tab") {
+      trapModalTab(e, overlay);
+      return;
+    }
     if (e.key !== "Escape") {
       return;
     }
-    if (!renameOverlay.classList.contains("hidden")) {
+    e.preventDefault();
+    if (overlay === renameOverlay) {
       closeRename();
-    } else if (!settingsOverlay.classList.contains("hidden")) {
+    } else {
       closeSettings();
     }
   });
@@ -2030,6 +2225,10 @@
     return { type: "city", cityIndex: index };
   }
   function applyCompareMode(on) {
+    if (!on) {
+      secondaryRequests.cancel();
+      resetSecondarySearch();
+    }
     setCompareMode(on);
     elSelectorB.classList.toggle("hidden", !on || readSelectorCollapsed());
     elSlotCardB.classList.toggle("hidden", !on);

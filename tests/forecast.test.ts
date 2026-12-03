@@ -42,6 +42,50 @@ afterEach(function () {
 });
 
 describe("dailyBuckets", function () {
+  it("groups the same instants into each location's calendar days across New Year", function () {
+    vi.setSystemTime(new Date("2026-01-01T00:30:00Z"));
+    var ts = ["2025-12-31T07:00:00Z", "2025-12-31T20:00:00Z", "2026-01-01T08:00:00Z", "2026-01-01T12:00:00Z"]
+      .map(function (time, index) {
+        var item = entry(2026, 0, 1, 0, { temp: index, p1: index });
+        item.time = time;
+        return item;
+      });
+    var west = dailyBuckets(ts, "America/Los_Angeles");
+    var east = dailyBuckets(ts, "Pacific/Auckland");
+    expect(west.map(function (bucket) { return bucket.date.toISOString(); }))
+      .toEqual(["2025-12-31T00:00:00.000Z", "2026-01-01T00:00:00.000Z"]);
+    expect(east.map(function (bucket) { return bucket.date.toISOString(); }))
+      .toEqual(["2026-01-01T00:00:00.000Z", "2026-01-02T00:00:00.000Z"]);
+    expect(west.map(function (bucket) { return bucket.precip; })).toEqual([1, 5]);
+    expect(east.map(function (bucket) { return bucket.precip; })).toEqual([3, 3]);
+    expect(east[0]).toMatchObject({ isToday: true, min: 1, max: 2 });
+    expect(east[1].isToday).toBe(false);
+  });
+
+  it.each([
+    ["2026-03-08T05:00:00Z", 23, 11],
+    ["2026-11-01T04:00:00Z", 25, 13]
+  ] as const)("handles a %s DST day with %i real hours", function (start, length, noonIndex) {
+    var startMs = Date.parse(start);
+    vi.setSystemTime(new Date(startMs + 3600000));
+    var ts: MetTimeseriesEntry[] = [];
+    for (var i = 0; i <= length; i++) {
+      var item = entry(2026, 0, 1, 0, { p1: 1, symbol: i === noonIndex ? "cloudy" : "rain" });
+      item.time = new Date(startMs + i * 3600000).toISOString();
+      ts.push(item);
+    }
+    var buckets = dailyBuckets(ts, "America/New_York");
+    expect(buckets.length).toBe(2);
+    expect(buckets[0]).toMatchObject({ precip: length, symbol: "cloudy", bestDelta: 0, isToday: true });
+    expect(buckets[1]).toMatchObject({ precip: 1, isToday: false });
+  });
+
+  it("skips malformed timestamps without losing valid entries", function () {
+    var item = entry(2026, 0, 15, 12, { p1: 2 });
+    var invalid = entry(2026, 0, 15, 12, { p1: 99 });
+    invalid.time = "invalid";
+    expect(dailyBuckets([invalid, item])[0].precip).toBe(2);
+  });
   it("groups entries from today onward into local-calendar-day buckets", function () {
     var ts = [
       entry(2026, 0, 15, 8, { temp: 5, p1: 0.2, symbol: "rain" }),
@@ -180,6 +224,16 @@ describe("renderDaily", function () {
     var slot = makeSlot();
     slot.forecastList = null;
     expect(function () { renderDaily([], slot); }).not.toThrow();
+  });
+
+  it("labels a future first row with its weekday rather than Today", function () {
+    var slot = makeSlot();
+    slot.weatherTimeZone = "Pacific/Auckland";
+    vi.setSystemTime(new Date("2026-01-15T00:00:00Z"));
+    var item = entry(2026, 0, 16, 0, { temp: 3, p1: 0 });
+    item.time = "2026-01-15T12:00:00Z"; // Friday 01:00 in Auckland.
+    renderDaily([item], slot);
+    expect(slot.forecastList!.querySelector(".forecast-dow")!.textContent).toBe("Fri");
   });
 });
 

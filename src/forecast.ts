@@ -5,6 +5,7 @@ import { compareMode, forecastMode, setForecastMode } from "./state";
 import { el } from "./dom";
 import { primarySlot, secondarySlot } from "./dom";
 import { symbolToEmoji, describe } from "./render";
+import { calendarParts } from "./util";
 
 // ---- 7-day forecast -----------------------------------------------------
 // Bucket the already-fetched compact timeseries into up to 7 local calendar
@@ -20,24 +21,27 @@ import { symbolToEmoji, describe } from "./render";
 // region (not just the hourly->6-hourly transition day), and the transition
 // boundary can additionally overlap or gap against the last summed
 // next_1_hours hour. Each is at most a few hours' precip. Accepted as-is.
-export function dailyBuckets(timeseries: MetTimeseriesEntry[]): DailyBucket[] {
-  var todayStart = new Date();
-  todayStart.setHours(0, 0, 0, 0);
-  var todayMs = todayStart.getTime();
+export function dailyBuckets(timeseries: MetTimeseriesEntry[], timeZone?: string): DailyBucket[] {
+  var today = calendarParts(Date.now(), timeZone);
+  var todayMs = Date.UTC(today.year, today.month - 1, today.day);
 
   var order: string[] = [];
   var map: Record<string, DailyBucket> = {};
 
   for (var i = 0; i < timeseries.length; i++) {
     var entry = timeseries[i];
-    var d = new Date(entry.time);
-    if (d.getTime() < todayMs) { continue; }
+    var instant = new Date(entry.time).getTime();
+    if (!isFinite(instant)) { continue; }
+    var parts = calendarParts(instant, timeZone);
+    var dayMs = Date.UTC(parts.year, parts.month - 1, parts.day);
+    if (dayMs < todayMs) { continue; }
 
-    var key = d.getFullYear() + "-" + d.getMonth() + "-" + d.getDate();
+    var key = String(dayMs);
     var bucket = map[key];
     if (!bucket) {
       bucket = {
-        date: new Date(d.getFullYear(), d.getMonth(), d.getDate()),
+        date: new Date(dayMs),
+        isToday: dayMs === todayMs,
         min: null,
         max: null,
         precip: 0,
@@ -67,7 +71,7 @@ export function dailyBuckets(timeseries: MetTimeseriesEntry[]): DailyBucket[] {
 
     // Representative symbol: the summary carried by the entry nearest local 12:00.
     if (block && block.summary && block.summary.symbol_code) {
-      var delta = Math.abs(d.getHours() - 12);
+      var delta = Math.abs(parts.hour + parts.minute / 60 - 12);
       if (delta < bucket.bestDelta) {
         bucket.bestDelta = delta;
         bucket.symbol = block.summary.symbol_code;
@@ -83,8 +87,7 @@ export function dailyBuckets(timeseries: MetTimeseriesEntry[]): DailyBucket[] {
 }
 
 // Render up to 7 day rows into the given slot's forecast list, DOM methods
-// only. Row 0 uses the localized "today" label; later rows use the
-// localized short weekday.
+// only. The location's current day uses "today"; other days use their weekday.
 export function renderDaily(timeseries: MetTimeseriesEntry[], slot: Slot): void {
   var list = slot.forecastList;
   if (!list) { return; }
@@ -97,7 +100,7 @@ export function renderDaily(timeseries: MetTimeseriesEntry[], slot: Slot): void 
     list.removeChild(list.firstChild);
   }
 
-  var buckets = dailyBuckets(timeseries);
+  var buckets = dailyBuckets(timeseries, slot.weatherTimeZone);
   var dayNames = t("days");
 
   for (var i = 0; i < buckets.length; i++) {
@@ -108,9 +111,9 @@ export function renderDaily(timeseries: MetTimeseriesEntry[], slot: Slot): void 
 
     var dow = document.createElement("span");
     dow.className = "forecast-dow";
-    dow.textContent = (i === 0)
+    dow.textContent = b.isToday
       ? t("today")
-      : ((dayNames && dayNames[b.date.getDay()]) || "");
+      : ((dayNames && dayNames[b.date.getUTCDay()]) || "");
     row.appendChild(dow);
 
     var emoji = document.createElement("span");

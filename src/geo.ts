@@ -1,6 +1,7 @@
 import { GeoResponse } from "./types";
 import { store } from "./store";
 import { currentLang } from "./state";
+import { requestJson } from "./weather-request";
 
 // Persistent cache of resolved place names, keyed by "lang|lat|lon" so each
 // language's labels are stored separately. Read/written as one JSON object.
@@ -16,7 +17,7 @@ export function writeGeoCache(cache: Record<string, string>): void {
 // Reverse-geocode coords to a localized place name via BigDataCloud's
 // free, key-less, browser-CORS client endpoint. Resolves to "" on miss.
 // Cached results are reused so identical coords never re-fetch.
-export function reverseGeocode(lat: number, lon: number): Promise<string> {
+export function reverseGeocode(lat: number, lon: number, signal?: AbortSignal): Promise<string> {
   var lang = currentLang === "sr" ? "sr" : "en";
   var key = lang + "|" + lat + "|" + lon;
   var cache = readGeoCache();
@@ -25,11 +26,7 @@ export function reverseGeocode(lat: number, lon: number): Promise<string> {
   }
   var url = "https://api.bigdatacloud.net/data/reverse-geocode-client?latitude=" +
     lat + "&longitude=" + lon + "&localityLanguage=" + lang;
-  return fetch(url)
-    .then(function (res) {
-      if (!res.ok) { throw new Error("geo " + res.status); }
-      return res.json();
-    })
+  return requestJson<GeoResponse>(url, signal)
     .then(function (d: GeoResponse) {
       var parts = [];
       var place = d.city || d.locality || d.principalSubdivision;

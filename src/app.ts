@@ -40,7 +40,7 @@ import {
   setTargetCoordinates,
   targetCoordinatesMatch
 } from "./time";
-import { LatestRequestCoordinator } from "./weather-request";
+import { LatestRequestCoordinator, requestJson, RequestTimeoutError } from "./weather-request";
 
 // ---- Live location time -------------------------------------------------
 // One updater owns both slots. It formats from a fresh Date at each aligned
@@ -49,6 +49,7 @@ import { LatestRequestCoordinator } from "./weather-request";
 var showLocationTime = normalizeShowLocationTime(store.get("showLocationTime", undefined));
 var primaryRequests = new LatestRequestCoordinator();
 var secondaryRequests = new LatestRequestCoordinator();
+var savedRequests = new LatestRequestCoordinator();
 var timeUpdater = new LocationTimeUpdater(
   function () {
     if (!showLocationTime) { return []; }
@@ -110,14 +111,8 @@ function loadWeather(loc: LocationDescriptor, preserveSameCoordinates?: boolean)
 
   if (!backgroundRefresh) { showOnly(elLoading); }
 
-  fetch(metUrl(lat, lon))
-    .then(function (res) {
-      if (!primaryRequests.isCurrent(requestToken)) { return null; }
-      if (!res.ok) {
-        throw new Error(tf("httpError", res.status));
-      }
-      return res.json();
-    })
+  requestJson<MetResponse>(metUrl(lat, lon), primaryRequests.signal,
+    function (status) { return tf("httpError", status); })
     .then(function (data: MetResponse | null) {
       if (!primaryRequests.isCurrent(requestToken) || !data) { return; }
       var timeseries = data &&
@@ -128,6 +123,8 @@ function loadWeather(loc: LocationDescriptor, preserveSameCoordinates?: boolean)
         throw new Error(t("noData"));
       }
 
+      setTargetCoordinates(primarySlot, lat, lon);
+      primarySlot.weatherTimeZone = primarySlot.timeZone;
       renderCurrent(timeseries[0], badgeFor(loc), primarySlot);
       renderPrecip(timeseries, primarySlot);
       // Stash for the daily view so toggling forecast on re-renders without a
@@ -135,7 +132,6 @@ function loadWeather(loc: LocationDescriptor, preserveSameCoordinates?: boolean)
       primarySlot.timeseries = timeseries;
       if (forecastMode) { renderDaily(timeseries, primarySlot); }
       showOnly(elWeather);
-      setTargetCoordinates(primarySlot, lat, lon);
       syncLocationTimeUpdater();
 
       // GPS / manual: resolve a readable place name and swap it into the
@@ -143,7 +139,7 @@ function loadWeather(loc: LocationDescriptor, preserveSameCoordinates?: boolean)
       // newer location. Keep the coord badge on any failure. A saved custom
       // title (already set by badgeFor) takes precedence — skip geocoding.
       if ((loc.type === "gps" || loc.type === "manual") && !savedNameFor(lat, lon)) {
-        reverseGeocode(lat, lon)
+        reverseGeocode(lat, lon, primaryRequests.signal)
           .then(function (place) {
             if (place && primaryRequests.isCurrent(requestToken)) {
               elBadge.textContent = place;
@@ -156,7 +152,7 @@ function loadWeather(loc: LocationDescriptor, preserveSameCoordinates?: boolean)
     })
     .catch(function (err: Error) {
       primaryRequests.runErrorIfCurrent(requestToken, backgroundRefresh, function () {
-        elError.textContent = t("errorPrefix") + err.message;
+        elError.textContent = t("errorPrefix") + (err instanceof RequestTimeoutError ? t("requestTimeout") : err.message);
         showOnly(elError);
       });
     });
@@ -183,14 +179,8 @@ function loadSecondary(loc: LocationDescriptor, preserveSameCoordinates?: boolea
 
   if (!backgroundRefresh) { secondarySlot.badge.textContent = t("loading"); }
 
-  fetch(metUrl(lat, lon))
-    .then(function (res) {
-      if (!secondaryRequests.isCurrent(requestToken)) { return null; }
-      if (!res.ok) {
-        throw new Error(tf("httpError", res.status));
-      }
-      return res.json();
-    })
+  requestJson<MetResponse>(metUrl(lat, lon), secondaryRequests.signal,
+    function (status) { return tf("httpError", status); })
     .then(function (data: MetResponse | null) {
       if (!secondaryRequests.isCurrent(requestToken) || !data) { return; }
       var timeseries = data &&
@@ -201,16 +191,17 @@ function loadSecondary(loc: LocationDescriptor, preserveSameCoordinates?: boolea
         throw new Error(t("noData"));
       }
 
+      setTargetCoordinates(secondarySlot, lat, lon);
+      secondarySlot.weatherTimeZone = secondarySlot.timeZone;
       renderCurrent(timeseries[0], badgeFor(loc), secondarySlot);
       renderPrecip(timeseries, secondarySlot);
       // Stash for the daily view, same as the primary slot.
       secondarySlot.timeseries = timeseries;
       if (forecastMode && compareMode) { renderDaily(timeseries, secondarySlot); }
-      setTargetCoordinates(secondarySlot, lat, lon);
       syncLocationTimeUpdater();
 
       if ((loc.type === "gps" || loc.type === "manual") && !savedNameFor(lat, lon)) {
-        reverseGeocode(lat, lon)
+        reverseGeocode(lat, lon, secondaryRequests.signal)
           .then(function (place) {
             if (place && secondaryRequests.isCurrent(requestToken)) {
               secondarySlot.badge.textContent = place;
@@ -223,7 +214,7 @@ function loadSecondary(loc: LocationDescriptor, preserveSameCoordinates?: boolea
     })
     .catch(function (err: Error) {
       secondaryRequests.runErrorIfCurrent(requestToken, backgroundRefresh, function () {
-        secondarySlot.badge.textContent = t("errorPrefix") + err.message;
+        secondarySlot.badge.textContent = t("errorPrefix") + (err instanceof RequestTimeoutError ? t("requestTimeout") : err.message);
         if (secondarySlot.summary) { secondarySlot.summary.textContent = ""; }
       });
     });
@@ -355,7 +346,7 @@ function renderSavedInto(listEl: HTMLElement | null, onLoad: (item: SavedEntry) 
       load.textContent = item.name;
     } else {
       load.textContent = item.lat + ", " + item.lon;
-      reverseGeocode(item.lat, item.lon)
+      reverseGeocode(item.lat, item.lon, savedRequests.signal)
         .then(function (place) { if (place) { load.textContent = place; } })
         .catch(function () { /* keep coord label */ });
     }
@@ -369,7 +360,7 @@ function renderSavedInto(listEl: HTMLElement | null, onLoad: (item: SavedEntry) 
     edit.textContent = "✎";
     edit.setAttribute("aria-label", t("editLocation"));
     edit.addEventListener("click", function () {
-      openRename(item, load.textContent);
+      openRename(item, load.textContent, edit, listEl);
     });
 
     var remove = document.createElement("button");
@@ -397,6 +388,7 @@ function renderSavedInto(listEl: HTMLElement | null, onLoad: (item: SavedEntry) 
 // Slot-A chips load into the primary view (loadWeather); slot-B chips load
 // into the comparison view (loadSecondary).
 function renderSavedLocations() {
+  savedRequests.begin();
   renderSavedInto(savedList, function (item) {
     clearNotice();
     loadWeather({ type: "manual", lat: item.lat, lon: item.lon });
@@ -532,19 +524,27 @@ citySelectB.addEventListener("change", function () {
 // A search instance bundles one selector's input/button/error/results nodes
 // and the load callback that a picked result funnels into. The same machinery
 // drives the primary selector (-> loadWeather) and slot B (-> loadSecondary).
-function makeSearch(inputEl: HTMLInputElement, btnEl: HTMLButtonElement, errEl: HTMLElement, resultsEl: HTMLElement, onPick: (lat: number, lon: number) => void): void {
+function makeSearch(inputEl: HTMLInputElement, btnEl: HTMLButtonElement, errEl: HTMLElement, resultsEl: HTMLElement, onPick: (lat: number, lon: number) => void): () => void {
+  var requests = new LatestRequestCoordinator();
   function clearResults() {
     while (resultsEl.firstChild) {
       resultsEl.removeChild(resultsEl.firstChild);
     }
   }
 
-  function doSearch() {
-    var query = inputEl.value.trim();
+  function resetSearch(): void {
+    requests.cancel();
+    btnEl.disabled = false;
     errEl.textContent = "";
     errEl.classList.add("hidden");
     clearResults();
+  }
+
+  function doSearch() {
+    resetSearch();
+    var query = inputEl.value.trim();
     if (!query) { return; }
+    var token = requests.begin();
 
     btnEl.disabled = true;
     var lang = currentLang === "sr" ? "sr" : "en";
@@ -556,12 +556,9 @@ function makeSearch(inputEl: HTMLInputElement, btnEl: HTMLButtonElement, errEl: 
     });
     var url = "https://nominatim.openstreetmap.org/search?" + params.toString();
 
-    fetch(url)
-      .then(function (res) {
-        if (!res.ok) { throw new Error("HTTP " + res.status); }
-        return res.json();
-      })
+    requestJson<NominatimResult[]>(url, requests.signal)
       .then(function (results: NominatimResult[]) {
+        if (!requests.isCurrent(token)) { return; }
         btnEl.disabled = false;
         if (!results || !results.length) {
           errEl.textContent = t("searchNoResults");
@@ -585,20 +582,23 @@ function makeSearch(inputEl: HTMLInputElement, btnEl: HTMLButtonElement, errEl: 
           resultsEl.appendChild(btn);
         });
       })
-      .catch(function () {
+      .catch(function (error: Error) {
+        if (!requests.isCurrent(token)) { return; }
         btnEl.disabled = false;
-        errEl.textContent = t("searchError");
+        errEl.textContent = t(error instanceof RequestTimeoutError ? "searchTimeout" : "searchError");
         errEl.classList.remove("hidden");
       });
   }
 
   btnEl.addEventListener("click", doSearch);
+  inputEl.addEventListener("input", resetSearch);
   inputEl.addEventListener("keydown", function (e: KeyboardEvent) {
     if (e.key === "Enter") { doSearch(); }
   });
+  return resetSearch;
 }
 
-makeSearch(
+var resetPrimarySearch = makeSearch(
   el<HTMLInputElement>("search-input"),
   el<HTMLButtonElement>("search-btn"),
   el("search-error"),
@@ -608,7 +608,7 @@ makeSearch(
   }
 );
 
-makeSearch(
+var resetSecondarySearch = makeSearch(
   el<HTMLInputElement>("b-search-input"),
   el<HTMLButtonElement>("b-search-btn"),
   el("b-search-error"),
@@ -661,6 +661,8 @@ function markActiveLang() {
 function setLanguage(lang: string | null): void {
   if (lang !== "sr" && lang !== "en") { return; }
   setCurrentLang(lang);
+  resetPrimarySearch();
+  resetSecondarySearch();
   store.set("lang", lang);
   markActiveLang();
   applyStaticStrings();
@@ -699,10 +701,12 @@ var settingsCloseBtn = el("settings-close");
 
 function openSettings() {
   settingsOverlay.classList.remove("hidden");
+  settingsCloseBtn.focus();
 }
 
 function closeSettings() {
   settingsOverlay.classList.add("hidden");
+  settingsOpenBtn.focus();
 }
 
 settingsOpenBtn.addEventListener("click", openSettings);
@@ -739,16 +743,36 @@ var renameInput = el<HTMLInputElement>("rename-input");
 var renameCloseBtn = el("rename-close");
 var renameCancelBtn = el("rename-cancel");
 var renameTarget: SavedEntry | null = null; // the chip being edited
+var renameTrigger: HTMLElement | null = null;
+var renameList: HTMLElement | null = null;
 
-function openRename(item: SavedEntry, currentLabel: string | null): void {
+function openRename(item: SavedEntry, currentLabel: string | null,
+    trigger: HTMLElement, list: HTMLElement): void {
   renameTarget = item;
+  renameTrigger = trigger;
+  renameList = list;
   renameInput.value = item.name || currentLabel || "";
   renameOverlay.classList.remove("hidden");
+  renameInput.focus();
 }
 
 function closeRename() {
   renameOverlay.classList.add("hidden");
+  if (renameTrigger && renameTrigger.isConnected) {
+    renameTrigger.focus();
+  } else if (renameList && renameTarget) {
+    // Saving rebuilds both chip lists. Restore to the replacement edit button
+    // in the same slot rather than the detached button that opened the dialog.
+    var target = renameTarget;
+    var index = readSavedLocations().findIndex(function (item) {
+      return item.lat === target.lat && item.lon === target.lon;
+    });
+    var edit = renameList.querySelectorAll<HTMLButtonElement>(".saved-chip-edit")[index];
+    if (edit) { edit.focus(); }
+  }
   renameTarget = null;
+  renameTrigger = null;
+  renameList = null;
 }
 
 renameForm.addEventListener("submit", function (e: Event) {
@@ -774,7 +798,7 @@ renameForm.addEventListener("submit", function (e: Event) {
     if (next) {
       elBadge.textContent = next;
     } else {
-      reverseGeocode(round4(currentLocation.lat), round4(currentLocation.lon))
+      reverseGeocode(round4(currentLocation.lat), round4(currentLocation.lon), primaryRequests.signal)
         .then(function (place) { if (place) { elBadge.textContent = place; } })
         .catch(function () { /* keep current badge */ });
     }
@@ -788,12 +812,42 @@ renameOverlay.addEventListener("click", function (e) {
   if (e.target === renameOverlay) { closeRename(); }
 });
 
-// Escape closes whichever modal is open.
+// Keep keyboard navigation within the open dialog. Recompute candidates on
+// every Tab so disabled or hidden controls are never used as wrap targets.
+function trapModalTab(e: KeyboardEvent, overlay: HTMLElement): void {
+  var controls = Array.prototype.filter.call(
+    overlay.querySelectorAll<HTMLElement>("button, input, select, textarea, a[href], [tabindex]"),
+    function (control: HTMLElement) {
+      return control.tabIndex >= 0 && !control.matches(":disabled") &&
+        !control.closest(".hidden, [hidden]") && control.getAttribute("type") !== "hidden";
+    }
+  ) as HTMLElement[];
+  var first = controls[0];
+  var last = controls[controls.length - 1];
+  if (!first) { e.preventDefault(); return; }
+  if (!overlay.contains(document.activeElement)) {
+    e.preventDefault();
+    (e.shiftKey ? last : first).focus();
+  } else if (e.shiftKey && document.activeElement === first) {
+    e.preventDefault();
+    last.focus();
+  } else if (!e.shiftKey && document.activeElement === last) {
+    e.preventDefault();
+    first.focus();
+  }
+}
+
+// Escape closes whichever modal is open; Tab wraps within it.
 document.addEventListener("keydown", function (e) {
+  var overlay = !renameOverlay.classList.contains("hidden") ? renameOverlay :
+    !settingsOverlay.classList.contains("hidden") ? settingsOverlay : null;
+  if (!overlay) { return; }
+  if (e.key === "Tab") { trapModalTab(e, overlay); return; }
   if (e.key !== "Escape") { return; }
-  if (!renameOverlay.classList.contains("hidden")) {
+  e.preventDefault();
+  if (overlay === renameOverlay) {
     closeRename();
-  } else if (!settingsOverlay.classList.contains("hidden")) {
+  } else {
     closeSettings();
   }
 });
@@ -842,6 +896,10 @@ function defaultSecondary(): LocationDescriptor {
 // Show or hide all slot-B chrome (selector, card, stacked-chart nodes,
 // per-chart labels) and switch the cards area to the two-column layout.
 function applyCompareMode(on: boolean): void {
+  if (!on) {
+    secondaryRequests.cancel();
+    resetSecondarySearch();
+  }
   setCompareMode(on);
   // Slot-B selector is visible iff compare is on AND the selector isn't
   // collapsed — never force it open when the user has collapsed the panel.

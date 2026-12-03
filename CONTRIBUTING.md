@@ -2,7 +2,10 @@
 
 Contributions are welcome.
 
-Use Node.js 24 and npm to match CI. Python 3 is needed only for the optional
+Use Node.js 24 and npm to match CI; `package.json` declares the Node 24 range.
+Follow [`.editorconfig`](.editorconfig): UTF-8, LF line endings, two-space
+indentation (four spaces for Python), and a final newline. Markdown trailing
+spaces are preserved for hard line breaks. Python 3 is needed only for the optional
 local static-server command below; social-image generation additionally needs
 Pillow and a font listed in [`scripts/gen-og-image.py`](scripts/gen-og-image.py).
 
@@ -40,14 +43,44 @@ To propose a change:
    npm run build
    ```
 
+   CI also compares the rebuilt `assets/js/app.js` with the checked-out commit
+   and fails if they differ. Include the rebuilt bundle with any source or
+   dependency change that affects it; staging alone does not satisfy that check.
+
    Then serve the app with `python3 -m http.server 8000` and exercise the
    affected behavior in a browser. For UI changes, check both languages,
    responsive layouts, persistence after reload, and the browser console.
+   For dialog changes, also check initial focus, Tab / Shift+Tab wrapping,
+   Escape, and focus restoration after closing or saving a location name in
+   either comparison slot.
+   For request changes, check the 15-second deadline with fake timers,
+   cancellation of superseded work, independent comparison slots, search-button
+   recovery, and preservation of existing weather on background-refresh failure.
+   For forecast-time changes, use fixed UTC instants and explicit location zones;
+   check different calendar days in both cards, fractional offsets, and daylight
+   saving boundaries, including with the location-time clock disabled.
 6. **Open a pull request.** Push the `issues/` branch and open a PR against
    `master`. PRs run typecheck, coverage, and build checks without deploying.
    Keep the PR focused, link the issue (for example, `Fixes #123`),
    explain what changed and why, list the checks you ran, and include
    screenshots for visible UI changes.
+
+## Dependency maintenance
+
+[Dependabot](.github/dependabot.yml) checks npm packages and GitHub Actions
+weekly on Monday at 09:00 Europe/Belgrade time and proposes update PRs. Vitest
+and its coverage provider are grouped together, including major updates. Other
+npm packages and Actions are grouped for minor/patch updates; their major
+updates are proposed separately. Each ecosystem allows up to five open version
+update PRs. Automated Dependabot PRs are exempt from the issue and branch-name
+requirements above.
+
+Review update PRs and their CI results before merging. If an update changes
+the generated bundle, run `npm run build` with the updated dependencies and
+include `assets/js/app.js` in that PR; the committed-bundle gate still applies.
+The configuration does not enable automatic merging. Scheduled version updates
+are separate from Dependabot alerts and security updates, which are controlled
+in the repository's GitHub settings.
 
 By contributing, you agree that your contribution will be licensed under the
 repository's [MIT License](LICENSE.md). Be respectful in issues and pull

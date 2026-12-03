@@ -170,6 +170,24 @@ describe("renderCurrent", function () {
 });
 
 describe("renderPrecip", function () {
+  it("uses each card's zone for hourly labels and rain-window summaries", function () {
+    vi.useFakeTimers();
+    vi.setSystemTime(new Date("2026-01-15T08:10:00Z"));
+    var start = Date.parse("2026-01-15T08:00:00Z");
+    var timeseries = [tsEntry(start, 0, 1), tsEntry(start, 1, 0)];
+    var east = makeSlot();
+    var west = makeSlot();
+    east.weatherTimeZone = "Asia/Kathmandu";
+    west.weatherTimeZone = "America/Los_Angeles";
+    renderPrecip(timeseries, east);
+    renderPrecip(timeseries, west);
+    expect(east.chart.querySelector(".bar-hour")!.textContent).toBe("13:45");
+    expect(west.chart.querySelector(".bar-hour")!.textContent).toBe("00:00");
+    expect(east.summary!.textContent).toContain("13:45–14:45");
+    expect(west.summary!.textContent).toContain("00:00–01:00");
+    expect(east.precipBanner.textContent).toContain("1.0 mm");
+    expect(west.precipBanner.textContent).toContain("1.0 mm");
+  });
   // Build an entry at a whole-hour offset from a fixed "now".
   function tsEntry(baseMs: number, hourOffset: number, amount: number): MetTimeseriesEntry {
     return {

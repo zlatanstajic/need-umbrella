@@ -129,6 +129,10 @@ containing:
   moving to another browser or device. Importing replaces your current data and
   reloads the app; an invalid file is rejected and leaves your data untouched.
 
+Settings and location-name dialogs move keyboard focus inside when opened,
+keep Tab / Shift+Tab navigation within the dialog, and return focus to the
+opening button when closed. Escape closes either dialog.
+
 All settings and saved data are stored locally in your browser (in
 `localStorage`). Weather requests send the selected coordinates to MET Norway;
 reverse-geocoding sends coordinates to BigDataCloud, and place searches send

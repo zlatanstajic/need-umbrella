@@ -356,7 +356,11 @@ state persists under the `selectorCollapsed` sub-key (boolean `true` = hidden,
 
 The **Settings modal** is opened by a fixed gear button (`#settings-open`,
 positioned top-right) and closed by `#settings-close`, the backdrop click, or
-Escape. It also hosts the language switcher (SR / EN buttons).
+Escape. It also hosts the language switcher (SR / EN buttons). Opening settings
+focuses its close button; opening the rename dialog focuses its text input.
+Both dialogs wrap Tab / Shift+Tab within their enabled, visible controls and
+restore focus to the opener on close. Saving a rename restores focus to the
+replacement edit button in the same slot after the saved lists rebuild.
 
 **Saved locations**: a "Save location" button on the **GPS** tab stores the
 current custom coordinate (any non-city location — cities live in the dropdown) to a

@@ -50,6 +50,9 @@ To propose a change:
    Then serve the app with `python3 -m http.server 8000` and exercise the
    affected behavior in a browser. For UI changes, check both languages,
    responsive layouts, persistence after reload, and the browser console.
+   For dialog changes, also check initial focus, Tab / Shift+Tab wrapping,
+   Escape, and focus restoration after closing or saving a location name in
+   either comparison slot.
 6. **Open a pull request.** Push the `issues/` branch and open a PR against
    `master`. PRs run typecheck, coverage, and build checks without deploying.
    Keep the PR focused, link the issue (for example, `Fixes #123`),

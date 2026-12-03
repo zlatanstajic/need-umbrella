@@ -369,7 +369,7 @@ function renderSavedInto(listEl: HTMLElement | null, onLoad: (item: SavedEntry) 
     edit.textContent = "✎";
     edit.setAttribute("aria-label", t("editLocation"));
     edit.addEventListener("click", function () {
-      openRename(item, load.textContent);
+      openRename(item, load.textContent, edit, listEl);
     });
 
     var remove = document.createElement("button");
@@ -699,10 +699,12 @@ var settingsCloseBtn = el("settings-close");
 
 function openSettings() {
   settingsOverlay.classList.remove("hidden");
+  settingsCloseBtn.focus();
 }
 
 function closeSettings() {
   settingsOverlay.classList.add("hidden");
+  settingsOpenBtn.focus();
 }
 
 settingsOpenBtn.addEventListener("click", openSettings);
@@ -739,16 +741,36 @@ var renameInput = el<HTMLInputElement>("rename-input");
 var renameCloseBtn = el("rename-close");
 var renameCancelBtn = el("rename-cancel");
 var renameTarget: SavedEntry | null = null; // the chip being edited
+var renameTrigger: HTMLElement | null = null;
+var renameList: HTMLElement | null = null;
 
-function openRename(item: SavedEntry, currentLabel: string | null): void {
+function openRename(item: SavedEntry, currentLabel: string | null,
+    trigger: HTMLElement, list: HTMLElement): void {
   renameTarget = item;
+  renameTrigger = trigger;
+  renameList = list;
   renameInput.value = item.name || currentLabel || "";
   renameOverlay.classList.remove("hidden");
+  renameInput.focus();
 }
 
 function closeRename() {
   renameOverlay.classList.add("hidden");
+  if (renameTrigger && renameTrigger.isConnected) {
+    renameTrigger.focus();
+  } else if (renameList && renameTarget) {
+    // Saving rebuilds both chip lists. Restore to the replacement edit button
+    // in the same slot rather than the detached button that opened the dialog.
+    var target = renameTarget;
+    var index = readSavedLocations().findIndex(function (item) {
+      return item.lat === target.lat && item.lon === target.lon;
+    });
+    var edit = renameList.querySelectorAll<HTMLButtonElement>(".saved-chip-edit")[index];
+    if (edit) { edit.focus(); }
+  }
   renameTarget = null;
+  renameTrigger = null;
+  renameList = null;
 }
 
 renameForm.addEventListener("submit", function (e: Event) {
@@ -788,12 +810,42 @@ renameOverlay.addEventListener("click", function (e) {
   if (e.target === renameOverlay) { closeRename(); }
 });
 
-// Escape closes whichever modal is open.
+// Keep keyboard navigation within the open dialog. Recompute candidates on
+// every Tab so disabled or hidden controls are never used as wrap targets.
+function trapModalTab(e: KeyboardEvent, overlay: HTMLElement): void {
+  var controls = Array.prototype.filter.call(
+    overlay.querySelectorAll<HTMLElement>("button, input, select, textarea, a[href], [tabindex]"),
+    function (control: HTMLElement) {
+      return control.tabIndex >= 0 && !control.matches(":disabled") &&
+        !control.closest(".hidden, [hidden]") && control.getAttribute("type") !== "hidden";
+    }
+  ) as HTMLElement[];
+  var first = controls[0];
+  var last = controls[controls.length - 1];
+  if (!first) { e.preventDefault(); return; }
+  if (!overlay.contains(document.activeElement)) {
+    e.preventDefault();
+    (e.shiftKey ? last : first).focus();
+  } else if (e.shiftKey && document.activeElement === first) {
+    e.preventDefault();
+    last.focus();
+  } else if (!e.shiftKey && document.activeElement === last) {
+    e.preventDefault();
+    first.focus();
+  }
+}
+
+// Escape closes whichever modal is open; Tab wraps within it.
 document.addEventListener("keydown", function (e) {
+  var overlay = !renameOverlay.classList.contains("hidden") ? renameOverlay :
+    !settingsOverlay.classList.contains("hidden") ? settingsOverlay : null;
+  if (!overlay) { return; }
+  if (e.key === "Tab") { trapModalTab(e, overlay); return; }
   if (e.key !== "Escape") { return; }
-  if (!renameOverlay.classList.contains("hidden")) {
+  e.preventDefault();
+  if (overlay === renameOverlay) {
     closeRename();
-  } else if (!settingsOverlay.classList.contains("hidden")) {
+  } else {
     closeSettings();
   }
 });

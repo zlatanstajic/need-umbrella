@@ -1623,7 +1623,7 @@
       edit.textContent = "\u270E";
       edit.setAttribute("aria-label", t("editLocation"));
       edit.addEventListener("click", function() {
-        openRename(item, load.textContent);
+        openRename(item, load.textContent, edit, listEl);
       });
       var remove = document.createElement("button");
       remove.type = "button";
@@ -1910,9 +1910,11 @@
   var settingsCloseBtn = el("settings-close");
   function openSettings() {
     settingsOverlay.classList.remove("hidden");
+    settingsCloseBtn.focus();
   }
   function closeSettings() {
     settingsOverlay.classList.add("hidden");
+    settingsOpenBtn.focus();
   }
   settingsOpenBtn.addEventListener("click", openSettings);
   settingsCloseBtn.addEventListener("click", closeSettings);
@@ -1941,14 +1943,33 @@
   var renameCloseBtn = el("rename-close");
   var renameCancelBtn = el("rename-cancel");
   var renameTarget = null;
-  function openRename(item, currentLabel) {
+  var renameTrigger = null;
+  var renameList = null;
+  function openRename(item, currentLabel, trigger, list) {
     renameTarget = item;
+    renameTrigger = trigger;
+    renameList = list;
     renameInput.value = item.name || currentLabel || "";
     renameOverlay.classList.remove("hidden");
+    renameInput.focus();
   }
   function closeRename() {
     renameOverlay.classList.add("hidden");
+    if (renameTrigger && renameTrigger.isConnected) {
+      renameTrigger.focus();
+    } else if (renameList && renameTarget) {
+      var target = renameTarget;
+      var index = readSavedLocations().findIndex(function(item) {
+        return item.lat === target.lat && item.lon === target.lon;
+      });
+      var edit = renameList.querySelectorAll(".saved-chip-edit")[index];
+      if (edit) {
+        edit.focus();
+      }
+    }
     renameTarget = null;
+    renameTrigger = null;
+    renameList = null;
   }
   renameForm.addEventListener("submit", function(e) {
     e.preventDefault();
@@ -1991,13 +2012,46 @@
       closeRename();
     }
   });
+  function trapModalTab(e, overlay) {
+    var controls = Array.prototype.filter.call(
+      overlay.querySelectorAll("button, input, select, textarea, a[href], [tabindex]"),
+      function(control) {
+        return control.tabIndex >= 0 && !control.matches(":disabled") && !control.closest(".hidden, [hidden]") && control.getAttribute("type") !== "hidden";
+      }
+    );
+    var first = controls[0];
+    var last = controls[controls.length - 1];
+    if (!first) {
+      e.preventDefault();
+      return;
+    }
+    if (!overlay.contains(document.activeElement)) {
+      e.preventDefault();
+      (e.shiftKey ? last : first).focus();
+    } else if (e.shiftKey && document.activeElement === first) {
+      e.preventDefault();
+      last.focus();
+    } else if (!e.shiftKey && document.activeElement === last) {
+      e.preventDefault();
+      first.focus();
+    }
+  }
   document.addEventListener("keydown", function(e) {
+    var overlay = !renameOverlay.classList.contains("hidden") ? renameOverlay : !settingsOverlay.classList.contains("hidden") ? settingsOverlay : null;
+    if (!overlay) {
+      return;
+    }
+    if (e.key === "Tab") {
+      trapModalTab(e, overlay);
+      return;
+    }
     if (e.key !== "Escape") {
       return;
     }
-    if (!renameOverlay.classList.contains("hidden")) {
+    e.preventDefault();
+    if (overlay === renameOverlay) {
       closeRename();
-    } else if (!settingsOverlay.classList.contains("hidden")) {
+    } else {
       closeSettings();
     }
   });

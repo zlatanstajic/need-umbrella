@@ -63,9 +63,14 @@ beforeEach(function () {
   vi.useFakeTimers();
   vi.setSystemTime(new Date(2026, 0, 15, 10, 30));
   localStorage.clear();
-  // A separate document keeps the entry point's document-level listeners from
-  // accumulating across imports. Markup comes from the actual shipped page.
-  vi.stubGlobal("document", new DOMParser().parseFromString(markup, "text/html"));
+  // A fresh iframe isolates document-level listeners and provides the browsing
+  // context required for real focus changes. Markup is the actual shipped page.
+  var frame = document.createElement("iframe");
+  document.body.replaceChildren(frame);
+  var page = frame.contentDocument!;
+  var parsed = new DOMParser().parseFromString(markup, "text/html");
+  page.replaceChild(page.adoptNode(parsed.documentElement), page.documentElement);
+  vi.stubGlobal("document", page);
   fetchMock.mockReset();
   fetchMock.mockImplementation(fetchWeather);
   vi.stubGlobal("fetch", fetchMock);
@@ -76,10 +81,92 @@ afterEach(function () {
   vi.useRealTimers();
   vi.restoreAllMocks();
   vi.unstubAllGlobals();
+  document.body.replaceChildren();
   localStorage.clear();
 });
 
 describe("application flows with the real page markup", function () {
+  it.each(["sr", "en"] as const)("keeps settings keyboard focus inside the dialog in %s", async function (lang) {
+    await start({ lang: lang });
+    node("settings-open").focus();
+    node("settings-open").click();
+    expect(document.activeElement).toBe(node("settings-close"));
+
+    var backwards = new KeyboardEvent("keydown", { key: "Tab", shiftKey: true, bubbles: true, cancelable: true });
+    document.activeElement!.dispatchEvent(backwards);
+    expect(backwards.defaultPrevented).toBe(true);
+    expect(document.activeElement).toBe(node("data-import-btn"));
+
+    var forwards = new KeyboardEvent("keydown", { key: "Tab", bubbles: true, cancelable: true });
+    document.activeElement!.dispatchEvent(forwards);
+    expect(forwards.defaultPrevented).toBe(true);
+    expect(document.activeElement).toBe(node("settings-close"));
+
+    node<HTMLButtonElement>("data-import-btn").disabled = true;
+    node("settings-close").dispatchEvent(new KeyboardEvent("keydown", {
+      key: "Tab", shiftKey: true, bubbles: true, cancelable: true
+    }));
+    expect(document.activeElement).toBe(node("data-export-btn"));
+
+    document.dispatchEvent(new KeyboardEvent("keydown", { key: "Escape", cancelable: true }));
+    expect(node("settings-overlay").classList.contains("hidden")).toBe(true);
+    expect(document.activeElement).toBe(node("settings-open"));
+
+    node("settings-open").click();
+    node("settings-overlay").click();
+    expect(document.activeElement).toBe(node("settings-open"));
+    node("settings-open").click();
+    node("settings-close").click();
+    expect(document.activeElement).toBe(node("settings-open"));
+  });
+
+  it.each(["saved-list", "b-saved-list"])("restores rename focus to the same slot after saving in %s", async function (listId) {
+    await start({
+      lang: "en",
+      saved: [
+        { lat: 44.8176, lon: 20.4633, name: "Home" },
+        { lat: 45.2671, lon: 19.8335, name: "Work" }
+      ],
+      compare: { on: true, loc: { type: "city", cityIndex: 1 } }
+    });
+    var trigger = node(listId).querySelectorAll<HTMLButtonElement>(".saved-chip-edit")[1];
+    trigger.focus();
+    trigger.click();
+    expect(document.activeElement).toBe(node("rename-input"));
+
+    var save = document.querySelector<HTMLButtonElement>("#rename-form button[type=submit]")!;
+    save.focus();
+    save.dispatchEvent(new KeyboardEvent("keydown", { key: "Tab", bubbles: true, cancelable: true }));
+    expect(document.activeElement).toBe(node("rename-close"));
+    node("rename-close").dispatchEvent(new KeyboardEvent("keydown", {
+      key: "Tab", shiftKey: true, bubbles: true, cancelable: true
+    }));
+    expect(document.activeElement).toBe(save);
+
+    node<HTMLInputElement>("rename-input").value = "Office";
+    node("rename-form").dispatchEvent(new Event("submit", { bubbles: true, cancelable: true }));
+    expect(persisted().saved![1].name).toBe("Office");
+    expect(node("rename-overlay").classList.contains("hidden")).toBe(true);
+    expect(trigger.isConnected).toBe(false);
+    expect(document.activeElement).toBe(node(listId).querySelectorAll(".saved-chip-edit")[1]);
+  });
+
+  it.each(["rename-close", "rename-cancel", "rename-overlay", "Escape"])("returns focus without renaming via %s", async function (action) {
+    await start({ saved: [{ lat: 44.8176, lon: 20.4633, name: "Home" }] });
+    var trigger = node("saved-list").querySelector<HTMLButtonElement>(".saved-chip-edit")!;
+    trigger.focus();
+    trigger.click();
+    node<HTMLInputElement>("rename-input").value = "Unsaved";
+    if (action === "Escape") {
+      document.dispatchEvent(new KeyboardEvent("keydown", { key: "Escape", cancelable: true }));
+    } else {
+      node(action).click();
+    }
+    expect(node("rename-overlay").classList.contains("hidden")).toBe(true);
+    expect(document.activeElement).toBe(trigger);
+    expect(persisted().saved![0].name).toBe("Home");
+  });
+
   it("restores saved locations, comparison, forecast, threshold and visibility preferences", async function () {
     await start({
       lang: "en",

@@ -170,11 +170,16 @@ Coverage is measured (v8 provider) over the logic modules only — the
 `strings`, `constants`, `render`, `threshold`, `time`, `weather-request`;
 `app.ts`, `dom.ts`, `state.ts`, `types.ts`,
 and `geo.ts` are excluded (DOM wiring / entry point / pure declarations). The
-gate is a **global** `thresholds: { lines: 90 }` (aggregate, not per-file):
-`render.ts`'s pure mappers and DOM builders are covered, but the small
-`applyForecastMode` DOM-wiring tail in `forecast.ts` is untestable under jsdom
-(it dereferences always-present `!`-asserted nodes that are `null` in tests) —
-the aggregate still clears 90% comfortably (~96% lines).
+gate is a **global** `thresholds: { lines: 90 }` (aggregate, not per-file).
+`tests/app.test.ts` loads the real `index.html` through Vite's raw loader and
+imports `src/app.ts` against a fresh jsdom document for each test. It exercises
+saved-state restoration, comparison toggles, language switching, stale weather
+responses, and primary/secondary request failures through DOM events and visible
+output. Requests are mocked and the clock is fixed; these integration tests also
+exercise `applyForecastMode` with its real target nodes present. The coverage
+include/exclude set remains unchanged; the percentage is for the listed logic
+modules, not the entire entry point. Layout and real browser APIs still need
+browser verification.
 
 A **Husky** pre-commit hook ([.husky/pre-commit](.husky/pre-commit)) runs
 `npm run typecheck && npm test` before every commit, so type errors or a failing

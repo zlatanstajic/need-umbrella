@@ -135,7 +135,7 @@
       </div>
       <form id="rename-form">
         <div class="row">
-          <input type="text" id="rename-input" data-i18n-placeholder="editPlaceholder">
+          <input type="text" id="rename-input" aria-labelledby="rename-title" data-i18n-placeholder="editPlaceholder">
         </div>
         <div class="row modal-actions">
           <button type="button" class="btn btn-ghost" id="rename-cancel" data-i18n="renameCancel">Cancel</button>
@@ -171,13 +171,13 @@
         <div class="row">
         </div>
         <div class="row">
-          <select id="city-select"></select>
+          <select id="city-select" aria-label="City" data-i18n-aria="cityLabel"></select>
         </div>
       </div>
 
       <div class="panel hidden" id="panel-search">
         <div class="row">
-          <input type="text" id="search-input" data-i18n-placeholder="searchPlaceholder">
+          <input type="text" id="search-input" aria-label="Place name" data-i18n-aria="searchLabel" data-i18n-placeholder="searchPlaceholder">
         </div>
         <div class="inline-error hidden" id="search-error"></div>
         <div class="search-results" id="search-results"></div>
@@ -209,13 +209,13 @@
 
       <div class="panel hidden" id="b-panel-city">
         <div class="row">
-          <select id="b-city-select"></select>
+          <select id="b-city-select" aria-label="City" data-i18n-aria="cityLabel"></select>
         </div>
       </div>
 
       <div class="panel hidden" id="b-panel-search">
         <div class="row">
-          <input type="text" id="b-search-input" data-i18n-placeholder="searchPlaceholder">
+          <input type="text" id="b-search-input" aria-label="Place name" data-i18n-aria="searchLabel" data-i18n-placeholder="searchPlaceholder">
         </div>
         <div class="inline-error hidden" id="b-search-error"></div>
         <div class="search-results" id="b-search-results"></div>

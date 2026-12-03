@@ -115,6 +115,13 @@ containing:
   above).
 - **Location time** — a toggle that immediately shows or hides the live local
   clock on every displayed weather card. The preference is remembered.
+- **Rain threshold (mm)** — enable a custom cutoff from 0.1 to 100 mm for rain
+  verdicts and the rain-window summary. The setting is off by default, using
+  the built-in 0.1 mm cutoff; the custom value starts at 0.5 mm. Changes apply
+  immediately to both locations without refetching weather, and the toggle
+  and value are remembered. Precipitation amounts and chart bars stay unchanged;
+  a note appears when the custom cutoff changes the 24-hour verdict to dry
+  despite at least 0.1 mm of precipitation.
 - **Data** — **Export** downloads all your saved settings (language, saved
   locations, compare/forecast preferences, and location-time preference) as a
   `nu-data.json` file;

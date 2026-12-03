@@ -13,9 +13,8 @@
 ☔ **Open the app:**
 [zlatanstajic.github.io/need-umbrella](https://zlatanstajic.github.io/need-umbrella/)
 
-Nothing to install. Add it to your phone's home screen (see
-[Home screen install](#home-screen-install-ios--android)) to launch it
-full-screen like a native app.
+Nothing to install. Add it to your phone's home screen for quick access (see
+[Home screen install](#home-screen-install-ios--android)).
 
 <img src="assets/img/og-image.png" alt="Need Umbrella? social preview" width="100%">
 
@@ -145,8 +144,13 @@ The app can be saved to the home screen for an app-like experience:
 
 - **iOS (Safari):** Share → Add to Home Screen. Launches full-screen without
   browser chrome, using `assets/img/apple-touch-icon.png` (180×180) as the icon.
-- **Android (Chrome):** Menu → Add to Home Screen, or accept the install
-  prompt. Uses the `theme-color` meta tag to tint the system UI.
+- **Android (Chrome):** Menu → Add to Home Screen to save a shortcut. Menu
+  wording and launch behavior depend on the browser version; full-screen
+  launch is not guaranteed.
+
+The app includes Apple home-screen metadata and an icon, plus a `theme-color`
+meta tag. It does not include a web-app manifest; these instructions describe
+home-screen access rather than a guaranteed browser installation prompt.
 
 [⬆ back to top](#table-of-contents)
 

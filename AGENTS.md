@@ -247,7 +247,9 @@ The `<head>` carries Apple PWA meta tags (`apple-mobile-web-app-capable`,
 `<link rel="apple-touch-icon">` pointing to
 `assets/img/apple-touch-icon.png` (180×180). The icon is committed, but its
 generator is not included in this repository. A `theme-color` meta tag
-covers Android Chrome. These are static tags — no manifest file is needed.
+covers Android Chrome. The repository has no web-app manifest. Document Android
+home-screen access as a shortcut with browser-dependent launch behavior; do not
+promise an installation prompt or full-screen launch across platforms.
 
 The `<head>` also carries a full block of **SEO / social-sharing tags** (all
 static, JS-free): `<meta name="description">`, `<link rel="canonical">` and

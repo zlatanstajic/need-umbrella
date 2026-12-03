@@ -385,7 +385,9 @@ The last-loaded location persists under the `loc` sub-key and is restored
 on `DOMContentLoaded` (validated by `loadSavedLocation`); Belgrade is the
 fallback.
 
-**Location time**: after a weather slot loads, [src/time.ts](src/time.ts)
+**Location time**: both clock containers use `role="timer"` and `aria-live="off"`
+so ticking does not request live announcements; keep their localized labels and
+readable time content. After a weather slot loads, [src/time.ts](src/time.ts)
 maps its coordinates to an IANA zone with `tz-lookup` and formats the current
 instant through `Intl.DateTimeFormat` (`sr-Latn-RS` or `en-GB`, Gregorian
 calendar, 24-hour cycle). One second-aligned updater owns both slots, formats

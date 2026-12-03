@@ -95,7 +95,8 @@ the browser's `Intl` implementation as a 24-hour `HH:mm:ss` value, and refreshed
 on second boundaries without fetching weather again. A localized date appears
 only when the location's Gregorian calendar day differs from the browser's
 local day. The setting applies to both comparison cards and is enabled by
-default.
+default. The time remains available to screen-reader users without requesting
+an automatic announcement on every tick.
 
 ### Settings
 

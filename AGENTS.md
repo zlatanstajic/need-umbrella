@@ -28,6 +28,10 @@ These instructions apply to every agent working in this repository.
 
 ## Coding conventions
 
+- Follow [`.editorconfig`](.editorconfig): UTF-8, LF, a final newline, and
+  two-space indentation (four for Python). Preserve Markdown trailing spaces
+  used for hard line breaks. Apply these defaults to edits without reformatting
+  unrelated content or generated assets.
 - Inside module bodies, match the established pre-ES6 style: use `var`,
   function declarations, and string concatenation; avoid `let`, `const`, arrow
   functions, and template literals. Module-level imports, exports, and type
@@ -116,7 +120,8 @@ fixtures timezone-independent.
 ### Develop / run
 
 The source of truth is [src/](src/); [assets/js/app.js](assets/js/app.js) is
-regenerated from it. Use Node.js 24 and npm to match CI, then install and build:
+regenerated from it. Use Node.js 24 and npm to match CI; `package.json` declares
+`engines.node: "24.x"`. Then install and build:
 
 ```bash
 npm ci               # installs locked toolchain and tz-lookup runtime data

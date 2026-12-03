@@ -2,7 +2,10 @@
 
 Contributions are welcome.
 
-Use Node.js 24 and npm to match CI. Python 3 is needed only for the optional
+Use Node.js 24 and npm to match CI; `package.json` declares the Node 24 range.
+Follow [`.editorconfig`](.editorconfig): UTF-8, LF line endings, two-space
+indentation (four spaces for Python), and a final newline. Markdown trailing
+spaces are preserved for hard line breaks. Python 3 is needed only for the optional
 local static-server command below; social-image generation additionally needs
 Pillow and a font listed in [`scripts/gen-og-image.py`](scripts/gen-og-image.py).
 

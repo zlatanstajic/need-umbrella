@@ -4,6 +4,9 @@
   "private": true,
   "type": "module",
   "description": "Single-page worldwide weather app — current conditions + 24h rain outlook.",
+  "engines": {
+    "node": "24.x"
+  },
   "scripts": {
     "build": "esbuild src/app.ts --bundle --format=iife --target=es2017 --outfile=assets/js/app.js",
     "typecheck": "tsc --noEmit",

@@ -164,7 +164,8 @@ python3 -m http.server 7000   # then open http://localhost:7000
 
 `assets/js/app.js` is a generated artifact (committed so the site runs from a
 plain checkout) — edit `src/`, not the bundle. Pull requests targeting `master`
-run typecheck, coverage, and build checks. Pushes to `master` and manual workflow
+run typecheck, coverage, and build checks, then verify that the rebuilt bundle
+matches the committed `assets/js/app.js`. Pushes to `master` and manual workflow
 runs on `master` also deploy to GitHub Pages after those checks pass.
 
 The social-preview image (`assets/img/og-image.png`, 1200×630, used for link

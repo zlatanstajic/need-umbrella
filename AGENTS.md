@@ -588,13 +588,18 @@ Pull requests targeting `master`, pushes to `master`, and manual
 `workflow_dispatch` runs trigger
 [.github/workflows/deploy.yml](.github/workflows/deploy.yml): `actions/checkout`
 → `setup-node` (Node 24, npm cache) → `npm ci` → **`npm run typecheck`** →
-**`npm run test:coverage`** → **`npm run build`**. Only non-PR runs on
+**`npm run test:coverage`** → **`npm run build`** →
+**`git diff --exit-code HEAD -- assets/js/app.js`**. Only non-PR runs on
 `refs/heads/master` then assemble a `_site/` publish
 set (`index.html`, `assets/`, `.nojekyll`, plus root `robots.txt` and
 `sitemap.xml`) → upload via `actions/upload-pages-artifact` → deploy via `actions/deploy-pages` to GitHub
-Pages. `typecheck`, `test:coverage`, and `build` are CI gates (in that order): a
-type regression, a failing test, a coverage drop below the 90% line threshold,
-or a build failure blocks the deploy. This replaces the old push-to-`master`,
+Pages. `typecheck`, `test:coverage`, `build`, and the committed-bundle comparison
+are CI gates (in that order): a type regression, a failing test, a coverage drop
+below the 90% line threshold, a build failure, or a stale committed bundle
+blocks the deploy. The bundle check
+compares with the checked-out commit; staging a rebuilt bundle does not satisfy
+it. Include the regenerated bundle in the commit whenever source or dependency
+changes affect the output. This replaces the old push-to-`master`,
 zero-build "just serve the committed files" model — a deliberate tradeoff for
 type safety and tested logic at the cost of a build. PRs validate without
 uploading a Pages artifact or deploying. The build job has only `contents: read`;

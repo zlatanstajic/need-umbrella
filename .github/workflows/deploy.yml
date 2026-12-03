@@ -39,6 +39,13 @@ jobs:
       - name: Build
         run: npm run build
 
+      - name: Verify committed bundle (CI gate)
+        run: |
+          if ! git diff --exit-code HEAD -- assets/js/app.js; then
+            echo "::error::The committed bundle is stale. Run npm run build and include assets/js/app.js in your commit."
+            exit 1
+          fi
+
       - name: Assemble publish directory
         if: github.event_name != 'pull_request' && github.ref == 'refs/heads/master'
         run: |

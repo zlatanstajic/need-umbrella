@@ -40,6 +40,10 @@ To propose a change:
    npm run build
    ```
 
+   CI also compares the rebuilt `assets/js/app.js` with the checked-out commit
+   and fails if they differ. Include the rebuilt bundle with any source or
+   dependency change that affects it; staging alone does not satisfy that check.
+
    Then serve the app with `python3 -m http.server 8000` and exercise the
    affected behavior in a browser. For UI changes, check both languages,
    responsive layouts, persistence after reload, and the browser console.

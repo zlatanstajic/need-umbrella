@@ -615,10 +615,20 @@ Validation concurrency is grouped by workflow/ref, while deployments share the
 **One-time manual prerequisite**: the repo's Pages **Source** must be set to
 **"GitHub Actions"** in Settings → Pages, or the `deploy-pages` step fails.
 
+**Dependency updates**: [.github/dependabot.yml](.github/dependabot.yml)
+configures weekly npm and GitHub Actions version-update PRs on Monday at 09:00
+Europe/Belgrade time. Vitest packages update as one group; other minor/patch
+updates are grouped by ecosystem, with major updates proposed separately.
+Dependabot PRs require review and the same CI gates, including the committed
+bundle comparison; regenerate the bundle on the PR branch if an update changes
+it. Automatic merging is not enabled by this configuration. GitHub's separate
+Dependabot alert/security-update settings are not configured here.
+
 **Branching**: contribution branches are
 `issues/<issue-number>-<short-description>` (lowercase kebab-case) off `master`
 (per [CONTRIBUTING.md](CONTRIBUTING.md)) — no `feature/`/`fix/` prefixes. A **Husky** pre-commit hook runs typecheck and tests; commits are the user's
-to make.
+to make. Automated Dependabot PRs are exempt from the issue and branch-name
+requirements for human contributions.
 
 Note: `.vscode/` is gitignored; no VS Code settings are tracked in this repository.
 

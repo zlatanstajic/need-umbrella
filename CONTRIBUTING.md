@@ -53,6 +53,23 @@ To propose a change:
    explain what changed and why, list the checks you ran, and include
    screenshots for visible UI changes.
 
+## Dependency maintenance
+
+[Dependabot](.github/dependabot.yml) checks npm packages and GitHub Actions
+weekly on Monday at 09:00 Europe/Belgrade time and proposes update PRs. Vitest
+and its coverage provider are grouped together, including major updates. Other
+npm packages and Actions are grouped for minor/patch updates; their major
+updates are proposed separately. Each ecosystem allows up to five open version
+update PRs. Automated Dependabot PRs are exempt from the issue and branch-name
+requirements above.
+
+Review update PRs and their CI results before merging. If an update changes
+the generated bundle, run `npm run build` with the updated dependencies and
+include `assets/js/app.js` in that PR; the committed-bundle gate still applies.
+The configuration does not enable automatic merging. Scheduled version updates
+are separate from Dependabot alerts and security updates, which are controlled
+in the repository's GitHub settings.
+
 By contributing, you agree that your contribution will be licensed under the
 repository's [MIT License](LICENSE.md). Be respectful in issues and pull
 requests and follow the [Code of Conduct](CODE_OF_CONDUCT.md).

@@ -1,6 +1,7 @@
 {
   "name": "need-umbrella",
   "version": "1.0.0",
+  "license": "MIT",
   "private": true,
   "type": "module",
   "description": "Single-page worldwide weather app — current conditions + 24h rain outlook.",

@@ -220,6 +220,13 @@ Weather data from [MET Norway](https://www.met.no/) via the Locationforecast
 See [CONTRIBUTING.md](CONTRIBUTING.md) for the contribution workflow and follow
 the [Code of Conduct](CODE_OF_CONDUCT.md) in project spaces.
 
+For dependency changes and before release, run `npm run audit:deps`. This
+network-dependent npm registry check fails on moderate-or-higher advisories or
+registry errors. A separate [dependency security audit workflow](.github/workflows/dependency-audit.yml)
+runs on PRs, pushes to `master`, weekly on Monday at 08:30 UTC, and manual
+dispatches. It does not gate the Pages deployment workflow; see
+[Dependency maintenance](CONTRIBUTING.md#dependency-maintenance) for the policy.
+
 [⬆ back to top](#table-of-contents)
 
 ---

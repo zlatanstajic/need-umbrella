@@ -8,6 +8,7 @@
     "node": "24.x"
   },
   "scripts": {
+    "audit:deps": "npm audit --audit-level=moderate",
     "build": "esbuild src/app.ts --bundle --format=iife --target=es2017 --outfile=assets/js/app.js",
     "typecheck": "tsc --noEmit",
     "test": "vitest run",

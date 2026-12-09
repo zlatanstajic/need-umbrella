@@ -657,6 +657,17 @@ bundle comparison; regenerate the bundle on the PR branch if an update changes
 it. Automatic merging is not enabled by this configuration. GitHub's separate
 Dependabot alert/security-update settings are not configured here.
 
+**Dependency advisory checks**: `npm run audit:deps` runs
+`npm audit --audit-level=moderate` against the locked production and development
+dependencies. Run it for dependency changes and before release. The separate
+[.github/workflows/dependency-audit.yml](.github/workflows/dependency-audit.yml)
+runs on PRs targeting `master`, pushes to `master`, Monday at 08:30 UTC, and manual
+dispatches, using Node 24 and read-only repository permissions. It needs registry
+network access but no dependency install or lifecycle scripts. Moderate-or-higher
+advisories and registry errors fail that workflow. It does not run in the local
+pre-commit hook or the Pages workflow, and is not a dependency of deployment;
+whether its status blocks merges is controlled by GitHub branch protection.
+
 **Branching**: contribution branches are
 `issues/<issue-number>-<short-description>` (lowercase kebab-case) off `master`
 (per [CONTRIBUTING.md](CONTRIBUTING.md)) — no `feature/`/`fix/` prefixes. A **Husky** pre-commit hook runs typecheck and tests; commits are the user's

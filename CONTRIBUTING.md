@@ -67,6 +67,21 @@ To propose a change:
 
 ## Dependency maintenance
 
+Run `npm run audit:deps` when changing dependencies and before release. It checks
+the lockfile's production and development dependencies against the npm registry
+and exits nonzero for moderate-or-higher advisories or registry failures. It
+requires network access; it does not install packages, update the lockfile, or
+apply fixes. Review findings and update dependencies deliberately rather than
+running `npm audit fix --force`.
+
+The separate [dependency security audit](.github/workflows/dependency-audit.yml)
+workflow runs this command for PRs targeting `master`, pushes to `master`, every
+Monday at 08:30 UTC, and manual dispatches. Failures make that workflow fail;
+whether its status blocks merging depends on GitHub branch-protection settings.
+It is independent of the Pages workflow, so registry availability does not
+become a deployment prerequisite. The pre-commit hook and deterministic
+typecheck/test/build checks do not run this network-dependent audit.
+
 [Dependabot](.github/dependabot.yml) checks npm packages and GitHub Actions
 weekly on Monday at 09:00 Europe/Belgrade time and proposes update PRs. Vitest
 and its coverage provider are grouped together, including major updates. Other

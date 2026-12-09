@@ -138,7 +138,10 @@ containing:
   `nu-data.json` file;
   **Import** reads such a file back to restore that state — useful for backup or
   moving to another browser or device. Importing replaces your current data and
-  reloads the app; an invalid file is rejected and leaves your data untouched.
+  reloads the app. Unknown fields and invalid entries are dropped; valid saved
+  coordinates remain even if their optional name is malformed, and cached place
+  labels are kept only when they are strings. A file with no recognized settings
+  or an invalid JSON root is rejected and leaves your data untouched.
 
 Settings and location-name dialogs move keyboard focus inside when opened,
 keep Tab / Shift+Tab navigation within the dialog, and return focus to the

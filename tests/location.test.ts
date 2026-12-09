@@ -130,6 +130,19 @@ describe("readSavedLocations / writeSavedLocations", function () {
       { lat: 3, lon: 4, name: "N" }
     ]);
   });
+  it("normalizes malformed stored names before badges or rename controls read them", function () {
+    localStorage.setItem("nu:data", JSON.stringify({ saved: [
+      { lat: 1, lon: 2, name: { label: "Home" }, extra: true },
+      { lat: 3, lon: 4, name: "Office" },
+      { lat: 5, lon: 6, name: false }
+    ] }));
+    expect(readSavedLocations()).toEqual([
+      { lat: 1, lon: 2 }, { lat: 3, lon: 4, name: "Office" }, { lat: 5, lon: 6 }
+    ]);
+    expect(savedNameFor(1, 2)).toBe(null);
+    expect(badgeFor({ type: "manual", lat: 1, lon: 2 })).toBe("1, 2");
+    expect(savedNameFor(3, 4)).toBe("Office");
+  });
 });
 
 describe("savedNameFor", function () {

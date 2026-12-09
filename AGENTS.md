@@ -532,9 +532,12 @@ button `.click()`s the hidden file input, whose `change` handler reads
 (`parseDescriptor` / `validLatLon`): it accepts only the known sub-keys
 (`lang` kept if `"sr"`/`"en"`; `loc` via `parseDescriptor`; `compare` →
 `{on: !!on, loc}` with `loc` via `parseDescriptor`; `saved` via `Array.isArray`
-+ the same `validLatLon` filter as `readSavedLocations`;
-`selectorCollapsed`/`forecast` coerced to real booleans; `geo` kept if a plain
-object), silently drops unknown keys and individually-invalid entries, and
++ the shared `normalizeSavedLocations` helper used by `readSavedLocations`
+(valid coordinates retained, optional names kept only as strings, extra fields
+dropped); `selectorCollapsed`/`forecast` coerced to real booleans; `geo` kept if
+a plain object and normalized by the same `normalizeGeoCache` helper as
+`readGeoCache` (only own string-valued labels retained)), silently drops
+unknown keys and individually-invalid entries, and
 returns `null` (→ native `alert(importInvalid)`, `nu:data` untouched) only when
 the root isn't a plain object or contains **zero** known sub-keys. On a valid
 payload it `saveStore`s the validated object and `location.reload()`s so all

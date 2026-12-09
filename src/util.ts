@@ -1,4 +1,4 @@
-import { CalendarParts } from "./types";
+import { CalendarParts, SavedEntry } from "./types";
 
 var calendarFormatters: Record<string, Intl.DateTimeFormat> = {};
 
@@ -29,6 +29,37 @@ export function degreesToCompass(deg: number): string {
 export function validLatLon(lat: unknown, lon: unknown): boolean {
   return typeof lat === "number" && typeof lon === "number" &&
     lat >= -90 && lat <= 90 && lon >= -180 && lon <= 180;
+}
+
+// Normalize untrusted persisted/imported values without losing valid coordinates.
+export function normalizeSavedLocations(value: unknown): SavedEntry[] {
+  if (!Array.isArray(value)) { return []; }
+  var saved: SavedEntry[] = [];
+  value.forEach(function (item: unknown) {
+    if (!item || typeof item !== "object" || Array.isArray(item)) { return; }
+    var entry = item as Record<string, unknown>;
+    if (!validLatLon(entry.lat, entry.lon)) { return; }
+    var clean: SavedEntry = { lat: entry.lat as number, lon: entry.lon as number };
+    if (typeof entry.name === "string") { clean.name = entry.name; }
+    saved.push(clean);
+  });
+  return saved;
+}
+
+// Cache labels must be strings; keep own keys only, including JSON's __proto__.
+export function normalizeGeoCache(value: unknown): Record<string, string> {
+  var cache: Record<string, string> = {};
+  if (!value || typeof value !== "object" ||
+      Object.prototype.toString.call(value) !== "[object Object]") { return cache; }
+  var source = value as Record<string, unknown>;
+  Object.keys(source).forEach(function (key) {
+    if (typeof source[key] === "string") {
+      Object.defineProperty(cache, key, {
+        value: source[key], enumerable: true, configurable: true, writable: true
+      });
+    }
+  });
+  return cache;
 }
 
 // Read numeric Gregorian parts directly, never parse a localized date string.

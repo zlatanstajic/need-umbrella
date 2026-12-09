@@ -115,6 +115,18 @@ For UI changes, also verify the affected behavior in a browser when practical:
 - persistence across reloads
 - browser console errors
 
+`npm run test:browser` rebuilds the shipped bundle and runs Playwright/axe checks
+from `tests/browser/*.spec.ts` in Chromium at desktop/mobile widths, in both
+languages. Install its browser once with `npx playwright install chromium`, or
+use installed Google Chrome with `PLAYWRIGHT_CHANNEL=chrome npm run test:browser`.
+The loopback-only server in `scripts/browser-test-server.mjs` serves only an
+explicit application-asset allowlist. Fixed-time tests mock weather and reject
+unexpected external calls. They cover comparison, forecast, reload persistence,
+dialog focus, keyboard chart scrolling, console errors, and WCAG 2/2.1 A/AA rules.
+Keep the unit suite scoped to `tests/*.test.ts`; it must not collect Playwright
+specs. Browser traces/results are ignored. GPS, other browser engines, screen
+readers, and live API integration still need manual verification.
+
 Use fake timers and explicit system times for time-dependent tests. Keep test
 fixtures timezone-independent.
 
@@ -187,6 +199,9 @@ exercise `applyForecastMode` with its real target nodes present. The coverage
 include/exclude set remains unchanged; the percentage is for the listed logic
 modules, not the entire entry point. Layout and real browser APIs still need
 browser verification.
+
+The hourly chart containers are named regions with `tabindex="0"` so keyboard
+users can focus and scroll them. Preserve both slots' heading/name associations.
 
 A **Husky** pre-commit hook ([.husky/pre-commit](.husky/pre-commit)) runs
 `npm run typecheck && npm test` before every commit, so type errors or a failing
@@ -620,6 +635,14 @@ would need each other, hoist the shared thing down toward
 `state`/`util`/`types` rather than introducing a cycle.
 
 ## Deploy / CI
+
+The separate [.github/workflows/browser.yml](.github/workflows/browser.yml) runs
+on PRs targeting `master`, pushes to `master`, and manual dispatch. It uses
+Node 24, `npm ci`, Playwright's Chromium installation (including system
+dependencies), and `npm run test:browser`. It has only `contents: read` and never
+deploys. Its check fails on browser/accessibility regressions but is independent
+of the Pages deploy job; GitHub branch-protection requirements are configured
+outside this repository.
 
 
 Pull requests targeting `master`, pushes to `master`, and manual

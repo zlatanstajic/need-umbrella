@@ -311,17 +311,17 @@
       </div>
 
       <section class="precip">
-        <h2 data-i18n="next24">Next 24 hours</h2><span class="rain-summary" id="rain-summary-a"></span>
+        <h2 id="next24-title" data-i18n="next24">Next 24 hours</h2><span class="rain-summary" id="rain-summary-a"></span>
         <div class="precip-chart-label hidden" id="chart-label-a"></div>
         <div class="precip-banner" id="precip-banner"></div>
         <div class="threshold-note hidden" id="threshold-note-a"></div>
-        <div class="chart" id="chart"></div>
+        <div class="chart" id="chart" tabindex="0" role="region" aria-labelledby="next24-title chart-label-a"></div>
 
         <div class="precip-chart-label hidden" id="chart-label-b"></div>
         <span class="rain-summary hidden" id="rain-summary-b"></span>
         <div class="precip-banner hidden" id="b-precip-banner"></div>
         <div class="threshold-note hidden" id="threshold-note-b"></div>
-        <div class="chart hidden" id="b-chart"></div>
+        <div class="chart hidden" id="b-chart" tabindex="0" role="region" aria-labelledby="next24-title chart-label-b"></div>
       </section>
 
       <section class="forecast hidden" id="forecast-section">

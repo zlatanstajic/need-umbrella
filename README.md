@@ -201,6 +201,18 @@ font at one of the paths listed in `scripts/gen-og-image.py`. Reproducibility
 depends on using the same font and Pillow/rendering environment; a different
 font can change the PNG.
 
+The 180×180 home-screen icon is generated from editable, font-independent Pillow
+shapes in [`scripts/gen-touch-icon.py`](scripts/gen-touch-icon.py):
+
+```bash
+python3 -B scripts/gen-touch-icon.py   # requires Pillow
+```
+
+This drawing recreates the earlier raster icon's composition rather than its
+exact pixels or original source. Keep the generated `assets/img/apple-touch-icon.png`
+with generator changes. A fixed Pillow/rendering environment produces repeatable
+PNG output.
+
 [⬆ back to top](#table-of-contents)
 
 ---

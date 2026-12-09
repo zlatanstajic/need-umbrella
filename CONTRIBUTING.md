@@ -8,6 +8,7 @@ indentation (four spaces for Python), and a final newline. Markdown trailing
 spaces are preserved for hard line breaks. Python 3 is needed only for the optional
 local static-server command below; social-image generation additionally needs
 Pillow and a font listed in [`scripts/gen-og-image.py`](scripts/gen-og-image.py).
+The touch-icon generator also uses Pillow, but needs no font.
 
 To propose a change:
 
@@ -34,6 +35,11 @@ To propose a change:
    social-preview image changes, update
    [`scripts/gen-og-image.py`](scripts/gen-og-image.py), regenerate the image,
    and include the resulting `assets/img/og-image.png`.
+   For the home-screen icon, edit the shapes in
+   [`scripts/gen-touch-icon.py`](scripts/gen-touch-icon.py), run
+   `python3 -B scripts/gen-touch-icon.py`, and include the resulting
+   `assets/img/apple-touch-icon.png`. It recreates the earlier raster drawing;
+   identical Pillow/rendering environments produce repeatable output.
 5. **Test before submitting.** Run the same checks used by CI:
 
    ```bash

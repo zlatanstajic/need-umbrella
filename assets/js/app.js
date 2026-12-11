@@ -537,6 +537,45 @@
   function validLatLon(lat, lon) {
     return typeof lat === "number" && typeof lon === "number" && lat >= -90 && lat <= 90 && lon >= -180 && lon <= 180;
   }
+  function normalizeSavedLocations(value) {
+    if (!Array.isArray(value)) {
+      return [];
+    }
+    var saved = [];
+    value.forEach(function(item) {
+      if (!item || typeof item !== "object" || Array.isArray(item)) {
+        return;
+      }
+      var entry = item;
+      if (!validLatLon(entry.lat, entry.lon)) {
+        return;
+      }
+      var clean = { lat: entry.lat, lon: entry.lon };
+      if (typeof entry.name === "string") {
+        clean.name = entry.name;
+      }
+      saved.push(clean);
+    });
+    return saved;
+  }
+  function normalizeGeoCache(value) {
+    var cache = {};
+    if (!value || typeof value !== "object" || Object.prototype.toString.call(value) !== "[object Object]") {
+      return cache;
+    }
+    var source = value;
+    Object.keys(source).forEach(function(key) {
+      if (typeof source[key] === "string") {
+        Object.defineProperty(cache, key, {
+          value: source[key],
+          enumerable: true,
+          configurable: true,
+          writable: true
+        });
+      }
+    });
+    return cache;
+  }
   function calendarParts(ms, timeZone) {
     if (timeZone) {
       try {
@@ -685,8 +724,7 @@
 
   // src/geo.ts
   function readGeoCache() {
-    var obj = store.get("geo", {});
-    return obj && typeof obj === "object" ? obj : {};
+    return normalizeGeoCache(store.get("geo", {}));
   }
   function writeGeoCache(cache) {
     store.set("geo", cache);
@@ -777,13 +815,7 @@
     return { on: true, loc };
   }
   function readSavedLocations() {
-    var list = store.get("saved", []);
-    if (!Array.isArray(list)) {
-      return [];
-    }
-    return list.filter(function(s) {
-      return s && validLatLon(s.lat, s.lon);
-    });
+    return normalizeSavedLocations(store.get("saved", []));
   }
   function writeSavedLocations(list) {
     store.set("saved", list);
@@ -1208,15 +1240,13 @@
     if (Object.prototype.hasOwnProperty.call(src, "geo")) {
       sawKnownKey = true;
       if (src.geo && typeof src.geo === "object" && Object.prototype.toString.call(src.geo) === "[object Object]") {
-        out.geo = src.geo;
+        out.geo = normalizeGeoCache(src.geo);
       }
     }
     if (Object.prototype.hasOwnProperty.call(src, "saved")) {
       sawKnownKey = true;
       if (Array.isArray(src.saved)) {
-        out.saved = src.saved.filter(function(s) {
-          return s && validLatLon(s.lat, s.lon);
-        });
+        out.saved = normalizeSavedLocations(src.saved);
       }
     }
     if (Object.prototype.hasOwnProperty.call(src, "selectorCollapsed")) {

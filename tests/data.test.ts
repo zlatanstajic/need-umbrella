@@ -89,6 +89,31 @@ describe("validateImport", function () {
       .toEqual({ saved: [{ lat: 1, lon: 2 }] });
     expect(validateImport({ saved: "notarray" })).toEqual({});
   });
+  it("keeps valid saved coordinates while stripping malformed names and extra fields", function () {
+    var saved = [
+      { lat: 1, lon: 2, name: " Home ", extra: "unused" },
+      { lat: 3, lon: 4, name: "" },
+      { lat: 5, lon: 6, name: { label: "Office" } },
+      { lat: 7, lon: 8, name: 42 },
+      { lat: 9, lon: 10, name: null },
+      { lat: 11, lon: 12, name: ["Garden"] },
+      null, false, "bad", [], { lat: "1", lon: 2 }, { lat: 91, lon: 0 }
+    ];
+    expect(validateImport({ saved: saved })).toEqual({ saved: [
+      { lat: 1, lon: 2, name: " Home " },
+      { lat: 3, lon: 4, name: "" },
+      { lat: 5, lon: 6 }, { lat: 7, lon: 8 },
+      { lat: 9, lon: 10 }, { lat: 11, lon: 12 }
+    ] });
+    expect(saved[0]).toHaveProperty("extra", "unused");
+  });
+  it("keeps only string geocache values without rejecting the recognized import", function () {
+    expect(validateImport({ geo: {
+      "en|1|2": "Belgrade", "sr|1|2": "", bad: 12, nested: {}, list: [], missing: null
+    } })).toEqual({ geo: { "en|1|2": "Belgrade", "sr|1|2": "" } });
+    expect(validateImport({ saved: [null], geo: { invalid: false } }))
+      .toEqual({ saved: [], geo: {} });
+  });
   it("coerces selectorCollapsed and forecast to booleans", function () {
     expect(validateImport({ selectorCollapsed: 1, forecast: 0 }))
       .toEqual({ selectorCollapsed: true, forecast: false });

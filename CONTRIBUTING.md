@@ -8,6 +8,7 @@ indentation (four spaces for Python), and a final newline. Markdown trailing
 spaces are preserved for hard line breaks. Python 3 is needed only for the optional
 local static-server command below; social-image generation additionally needs
 Pillow and a font listed in [`scripts/gen-og-image.py`](scripts/gen-og-image.py).
+The touch-icon generator also uses Pillow, but needs no font.
 
 To propose a change:
 
@@ -34,6 +35,11 @@ To propose a change:
    social-preview image changes, update
    [`scripts/gen-og-image.py`](scripts/gen-og-image.py), regenerate the image,
    and include the resulting `assets/img/og-image.png`.
+   For the home-screen icon, edit the shapes in
+   [`scripts/gen-touch-icon.py`](scripts/gen-touch-icon.py), run
+   `python3 -B scripts/gen-touch-icon.py`, and include the resulting
+   `assets/img/apple-touch-icon.png`. It recreates the earlier raster drawing;
+   identical Pillow/rendering environments produce repeatable output.
 5. **Test before submitting.** Run the same checks used by CI:
 
    ```bash
@@ -41,11 +47,21 @@ To propose a change:
    npm run typecheck
    npm run test:coverage
    npm run build
+   npx playwright install chromium
+   npm run test:browser
    ```
 
    CI also compares the rebuilt `assets/js/app.js` with the checked-out commit
    and fails if they differ. Include the rebuilt bundle with any source or
    dependency change that affects it; staging alone does not satisfy that check.
+
+   The separate browser workflow rebuilds and tests the shipped bundle with
+   Playwright and axe in Chromium at desktop and mobile widths, in both
+   languages. External weather calls are mocked; unexpected network requests
+   fail. It checks comparison/forecast, persistence, dialog focus, keyboard chart
+   scrolling, console errors, and WCAG 2/2.1 A/AA rules. Existing Google Chrome
+   can be used locally with `PLAYWRIGHT_CHANNEL=chrome npm run test:browser`.
+   Failed tests retain traces in the ignored `test-results/` directory.
 
    Then serve the app with `python3 -m http.server 8000` and exercise the
    affected behavior in a browser. For UI changes, check both languages,
@@ -60,12 +76,28 @@ To propose a change:
    check different calendar days in both cards, fractional offsets, and daylight
    saving boundaries, including with the location-time clock disabled.
 6. **Open a pull request.** Push the `issues/` branch and open a PR against
-   `master`. PRs run typecheck, coverage, and build checks without deploying.
+   `master`. PRs run typecheck, coverage, build, and separate browser/accessibility
+   checks without deploying.
    Keep the PR focused, link the issue (for example, `Fixes #123`),
    explain what changed and why, list the checks you ran, and include
    screenshots for visible UI changes.
 
 ## Dependency maintenance
+
+Run `npm run audit:deps` when changing dependencies and before release. It checks
+the lockfile's production and development dependencies against the npm registry
+and exits nonzero for moderate-or-higher advisories or registry failures. It
+requires network access; it does not install packages, update the lockfile, or
+apply fixes. Review findings and update dependencies deliberately rather than
+running `npm audit fix --force`.
+
+The separate [dependency security audit](.github/workflows/dependency-audit.yml)
+workflow runs this command for PRs targeting `master`, pushes to `master`, every
+Monday at 08:30 UTC, and manual dispatches. Failures make that workflow fail;
+whether its status blocks merging depends on GitHub branch-protection settings.
+It is independent of the Pages workflow, so registry availability does not
+become a deployment prerequisite. The pre-commit hook and deterministic
+typecheck/test/build checks do not run this network-dependent audit.
 
 [Dependabot](.github/dependabot.yml) checks npm packages and GitHub Actions
 weekly on Monday at 09:00 Europe/Belgrade time and proposes update PRs. Vitest

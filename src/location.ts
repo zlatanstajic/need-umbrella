@@ -3,7 +3,7 @@ import { store } from "./store";
 import { CITIES, cityName } from "./constants";
 import { tf } from "./strings";
 import { compareMode, secondaryLocation } from "./state";
-import { round4, validLatLon } from "./util";
+import { normalizeSavedLocations, round4, validLatLon } from "./util";
 
 // Compose the location badge text for a descriptor in the active language.
 export function badgeFor(loc: LocationDescriptor | null): string {
@@ -74,11 +74,7 @@ export function loadCompareState(): CompareState | null {
 // { lat, lon, name? } — `name` is an optional user title that overrides the
 // reverse-geocoded label. Rendered as clickable chips on the GPS tab.
 export function readSavedLocations(): SavedEntry[] {
-  var list = store.get("saved", [] as SavedEntry[]);
-  if (!Array.isArray(list)) { return []; }
-  return list.filter(function (s: SavedEntry) {
-    return s && validLatLon(s.lat, s.lon);
-  });
+  return normalizeSavedLocations(store.get("saved", []));
 }
 
 export function writeSavedLocations(list: SavedEntry[]): void {

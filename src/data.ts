@@ -1,8 +1,8 @@
-import { SavedEntry, StoreData } from "./types";
+import { StoreData } from "./types";
 import { loadStore, saveStore } from "./store";
 import { t } from "./strings";
 import { parseDescriptor } from "./location";
-import { validLatLon } from "./util";
+import { normalizeGeoCache, normalizeSavedLocations } from "./util";
 import { clampThreshold } from "./threshold";
 
 // ---- Export / import persisted data -------------------------------------
@@ -29,7 +29,7 @@ export function exportData() {
 // Validate a parsed import payload against the known nu:data shape, reusing
 // the app's existing read-side rules. Returns a clean blob, or null when the
 // input clearly isn't a usable nu:data object (not an object, or no known
-// sub-key survives validation). Unknown keys and individually-invalid
+// sub-key is present). Unknown keys and individually-invalid
 // optional entries are dropped silently, matching the lenient read side.
 export function validateImport(obj: unknown): StoreData | null {
   if (!obj || typeof obj !== "object" ||
@@ -53,15 +53,13 @@ export function validateImport(obj: unknown): StoreData | null {
     sawKnownKey = true;
     if (src.geo && typeof src.geo === "object" &&
         Object.prototype.toString.call(src.geo) === "[object Object]") {
-      out.geo = src.geo as Record<string, string>;
+      out.geo = normalizeGeoCache(src.geo);
     }
   }
   if (Object.prototype.hasOwnProperty.call(src, "saved")) {
     sawKnownKey = true;
     if (Array.isArray(src.saved)) {
-      out.saved = src.saved.filter(function (s: SavedEntry) {
-        return s && validLatLon(s.lat, s.lon);
-      });
+      out.saved = normalizeSavedLocations(src.saved);
     }
   }
   if (Object.prototype.hasOwnProperty.call(src, "selectorCollapsed")) {

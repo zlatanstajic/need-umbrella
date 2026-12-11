@@ -1,6 +1,7 @@
 {
   "name": "need-umbrella",
   "version": "1.0.0",
+  "license": "MIT",
   "private": true,
   "type": "module",
   "description": "Single-page worldwide weather app — current conditions + 24h rain outlook.",
@@ -8,13 +9,17 @@
     "node": "24.x"
   },
   "scripts": {
+    "audit:deps": "npm audit --audit-level=moderate",
     "build": "esbuild src/app.ts --bundle --format=iife --target=es2017 --outfile=assets/js/app.js",
     "typecheck": "tsc --noEmit",
     "test": "vitest run",
     "test:coverage": "vitest run --coverage",
+    "test:browser": "npm run build && playwright test",
     "prepare": "husky"
   },
   "devDependencies": {
+    "@axe-core/playwright": "^4.14.1",
+    "@playwright/test": "^1.65.2",
     "@types/tz-lookup": "^6.1.2",
     "@vitest/coverage-v8": "^5.1.2",
     "esbuild": "^0.28.2",
@@ -25,5 +30,8 @@
   },
   "dependencies": {
     "tz-lookup": "^6.1.25"
+  },
+  "allowScripts": {
+    "esbuild@0.28.2": true
   }
 }

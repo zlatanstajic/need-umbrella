@@ -2,12 +2,12 @@ import { GeoResponse } from "./types";
 import { store } from "./store";
 import { currentLang } from "./state";
 import { requestJson } from "./weather-request";
+import { normalizeGeoCache } from "./util";
 
 // Persistent cache of resolved place names, keyed by "lang|lat|lon" so each
 // language's labels are stored separately. Read/written as one JSON object.
 export function readGeoCache(): Record<string, string> {
-  var obj = store.get("geo", {} as Record<string, string>);
-  return (obj && typeof obj === "object") ? obj : {};
+  return normalizeGeoCache(store.get("geo", {}));
 }
 
 export function writeGeoCache(cache: Record<string, string>): void {
